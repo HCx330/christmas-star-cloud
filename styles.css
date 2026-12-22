@@ -1,0 +1,362 @@
+:root {
+  color-scheme: dark;
+  font-family: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+  background: #09070f;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+
+body {
+  background:
+    radial-gradient(circle at 50% 38%, rgba(89, 42, 99, 0.42), transparent 36rem),
+    linear-gradient(145deg, #10091a, #08070d 70%);
+}
+
+#scene {
+  width: 100%;
+  height: 100%;
+  display: block;
+  position: fixed;
+  inset: 0;
+}
+
+.topbar {
+  position: fixed;
+  z-index: 10;
+  top: max(18px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(720px, calc(100% - 40px));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.topbar h1,
+.topbar p {
+  margin: 0;
+  text-align: left;
+}
+
+.topbar h1 {
+  margin-top: 3px;
+  color: #fff5fd;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(24px, 3vw, 42px);
+  letter-spacing: 0.08em;
+  font-weight: 500;
+}
+
+.eyebrow {
+  color: #d8b6d9;
+  font-size: 11px;
+  letter-spacing: 0.32em;
+}
+
+button {
+  font: inherit;
+}
+
+.primary,
+.mode-button,
+#photoButton,
+#ornamentButton {
+  border: 1px solid rgba(240, 199, 255, 0.24);
+  color: #f8edfb;
+  background: rgba(43, 29, 54, 0.86);
+  backdrop-filter: blur(14px);
+  cursor: pointer;
+}
+
+.primary {
+  pointer-events: auto;
+  border-radius: 999px;
+  padding: 11px 18px;
+  background: linear-gradient(135deg, #8a4d9f, #563265);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.24);
+}
+
+.text-button {
+  display: block;
+  margin: 12px auto 0;
+  border: 0;
+  color: #bdaac1;
+  background: transparent;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.panel {
+  position: fixed;
+  z-index: 10;
+  left: 18px;
+  top: 18px;
+  bottom: 18px;
+  width: 210px;
+  padding: 78px 14px 14px;
+  border: 1px solid rgba(236, 190, 255, 0.12);
+  border-radius: 22px;
+  background: rgba(17, 12, 24, 0.72);
+  backdrop-filter: blur(18px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  opacity: 1;
+  transition: opacity 180ms ease, transform 180ms ease;
+}
+
+.panel.hidden {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-20px);
+}
+
+.panel h2 {
+  margin: 0 0 7px;
+  color: #e8ccec;
+  text-align: center;
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.mode-button,
+#photoButton,
+#ornamentButton {
+  min-height: 58px;
+  border-radius: 13px;
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  text-align: left;
+  transition: 180ms ease;
+}
+
+.mode-button:hover,
+#photoButton:hover,
+#ornamentButton:hover,
+.mode-button.active {
+  background: rgba(104, 66, 119, 0.78);
+  border-color: rgba(255, 220, 255, 0.42);
+  transform: translateX(2px);
+}
+
+.mode-button span,
+#photoButton span,
+#ornamentButton span {
+  font-size: 14px;
+}
+
+.mode-button small,
+#photoButton small,
+#ornamentButton small {
+  margin-top: 3px;
+  color: #bbaec0;
+  font-size: 11px;
+}
+
+.status {
+  margin-top: auto;
+  display: grid;
+  gap: 5px;
+  color: #c7b6cb;
+  font-size: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 10px 4px 2px;
+}
+
+.camera-card {
+  position: fixed;
+  z-index: 11;
+  right: 18px;
+  bottom: 18px;
+  width: 286px;
+  aspect-ratio: 4 / 3.08;
+  overflow: hidden;
+  border: 1px solid rgba(236, 190, 255, 0.18);
+  border-radius: 16px;
+  background: #100c16;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.38);
+  transition: opacity 180ms ease, transform 180ms ease;
+}
+
+.camera-card.hidden {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(12px);
+}
+
+.camera-title {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 34px;
+  padding: 0 7px 0 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #ead2ea;
+  background: rgba(49, 31, 57, 0.88);
+  font-size: 12px;
+}
+
+.camera-title button {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 50%;
+  color: #d8bfdc;
+  background: transparent;
+  cursor: pointer;
+}
+
+#camera,
+#handCanvas {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: calc(100% - 34px);
+  object-fit: cover;
+  transform: scaleX(-1);
+}
+
+#handCanvas {
+  z-index: 1;
+  pointer-events: none;
+}
+
+.hint {
+  position: fixed;
+  z-index: 9;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  max-width: calc(100% - 620px);
+  color: rgba(230, 209, 233, 0.64);
+  text-align: center;
+  font-size: 12px;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.welcome {
+  position: fixed;
+  z-index: 30;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(7, 5, 10, 0.62);
+  backdrop-filter: blur(10px);
+  transition: opacity 300ms ease;
+}
+
+.welcome.hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.welcome-card {
+  width: min(420px, calc(100% - 40px));
+  padding: 34px;
+  border: 1px solid rgba(240, 199, 255, 0.18);
+  border-radius: 24px;
+  background: rgba(29, 18, 36, 0.94);
+  text-align: center;
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.5);
+}
+
+.welcome-card h2 {
+  margin: 12px 0 8px;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 28px;
+  font-weight: 500;
+}
+
+.welcome-card p {
+  margin: 0 0 22px;
+  color: #bfb1c2;
+  line-height: 1.7;
+  font-size: 14px;
+}
+
+.sparkle {
+  color: #f2d2ff;
+  font-size: 34px;
+}
+
+@media (max-width: 760px) {
+  .topbar {
+    top: 12px;
+  }
+
+  .topbar h1 {
+    font-size: 22px;
+  }
+
+  .eyebrow {
+    display: none;
+  }
+
+  .primary {
+    padding: 9px 12px;
+    font-size: 12px;
+  }
+
+  .panel {
+    left: 8px;
+    top: auto;
+    bottom: 8px;
+    width: calc(100% - 16px);
+    height: 82px;
+    padding: 8px;
+    flex-direction: row;
+    align-items: stretch;
+  }
+
+  .panel h2,
+  .panel .status {
+    display: none;
+  }
+
+  .mode-button,
+  #photoButton,
+  #ornamentButton {
+    min-width: 0;
+    flex: 1;
+    min-height: 64px;
+    padding: 6px;
+    text-align: center;
+    align-items: center;
+  }
+
+  .mode-button small,
+  #photoButton small,
+  #ornamentButton small {
+    display: none;
+  }
+
+  .camera-card {
+    width: 170px;
+    right: 8px;
+    bottom: 98px;
+  }
+
+  .hint {
+    display: none;
+  }
+}

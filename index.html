@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#170a20" />
+    <title>圣诞星云树</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <canvas id="scene"></canvas>
+
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">INTERACTIVE CHRISTMAS</p>
+        <h1>圣诞星云树</h1>
+      </div>
+      <button id="cameraButton" class="primary" type="button">开启摄像头</button>
+    </header>
+
+    <aside class="panel" id="controlPanel">
+      <h2>场景控制</h2>
+      <button class="mode-button active" data-mode="TREE" type="button">
+        <span>聚合成树</span><small>握拳 / 1</small>
+      </button>
+      <button class="mode-button" data-mode="SCATTER" type="button">
+        <span>星云散开</span><small>张开手掌 / 2</small>
+      </button>
+      <button class="mode-button" data-mode="FOCUS" type="button">
+        <span>照片特写</span><small>捏合 / 3</small>
+      </button>
+      <button id="photoButton" type="button">
+        <span>导入照片</span><small>支持多选</small>
+      </button>
+      <button id="ornamentButton" type="button">
+        <span>彩灯：开启</span><small>双手捏合 / O</small>
+      </button>
+      <input id="photoInput" type="file" accept="image/*" multiple hidden />
+
+      <div class="status">
+        <span id="gestureStatus">等待摄像头</span>
+        <span id="photoCount">0 张照片</span>
+      </div>
+    </aside>
+
+    <section class="camera-card" id="cameraCard" aria-label="摄像头预览">
+      <div class="camera-title">
+        <span>摄像头预览</span>
+        <button id="cameraClose" type="button" aria-label="隐藏摄像头">×</button>
+      </div>
+      <video id="camera" autoplay muted playsinline></video>
+      <canvas id="handCanvas"></canvas>
+    </section>
+
+    <div class="hint">张开手掌散开 · 握拳聚合 · 捏合抓取照片 · 双手捏合切换彩灯</div>
+
+    <div class="welcome" id="welcome">
+      <div class="welcome-card">
+        <div class="sparkle">✦</div>
+        <h2>开启你的圣诞星云</h2>
+        <p>允许摄像头后，用手势控制；也可以只使用下方和键盘按键。</p>
+        <button id="startButton" class="primary" type="button">允许摄像头并开始</button>
+        <button id="noCameraButton" class="text-button" type="button">不使用摄像头，直接使用按键</button>
+      </div>
+    </div>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>
