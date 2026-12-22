@@ -14,12 +14,56 @@ const cameraClose = document.querySelector("#cameraClose");
 const photoButton = document.querySelector("#photoButton");
 const photoInput = document.querySelector("#photoInput");
 const ornamentButton = document.querySelector("#ornamentButton");
+const saveButton = document.querySelector("#saveButton");
 const gestureStatus = document.querySelector("#gestureStatus");
 const photoCount = document.querySelector("#photoCount");
 
+const urlParameters = new URLSearchParams(window.location.search);
+const themes = {
+  pink: {
+    hue: 337,
+    hueOffsets: [-15, -7, 0, 7, 13, 19],
+    ornaments: ["#ffc2dc", "#f48fb8", "#e879a8", "#fff0f6", "#ffb3ce"],
+    glow: "#ffb5d2",
+    star: "#fff0f6",
+    starOutline: "#f4a8c3",
+    snow: "#f5d6e4",
+    background: ["#351523", "#1a0b12", "#08060b"],
+  },
+  gold: {
+    hue: 42,
+    hueOffsets: [-15, -7, 0, 7, 13, 19],
+    ornaments: ["#ffe1a8", "#f2c46f", "#dba94f", "#fff4d6", "#f6d89a"],
+    glow: "#ffe0a3",
+    star: "#fff5d9",
+    starOutline: "#e5bd69",
+    snow: "#f7e6c8",
+    background: ["#3b2814", "#1c130c", "#090705"],
+  },
+  ice: {
+    hue: 190,
+    hueOffsets: [-15, -7, 0, 7, 13, 19],
+    ornaments: ["#bcecff", "#a8dff4", "#d5f4ff", "#f2fbff", "#92cfe9"],
+    glow: "#bcecff",
+    star: "#effaff",
+    starOutline: "#9bd7ed",
+    snow: "#d8f0fa",
+    background: ["#142b3a", "#0b1822", "#060a10"],
+  },
+};
+const requestedTheme = urlParameters.get("theme")?.toLowerCase();
+const themeName = themes[requestedTheme] ? requestedTheme : "pink";
+const theme = themes[themeName];
+const modeNames = { tree: "TREE", scatter: "SCATTER", focus: "FOCUS" };
+const initialMode = modeNames[urlParameters.get("mode")?.toLowerCase()] || "TREE";
+const recipient = (urlParameters.get("to") || "").trim().slice(0, 32);
+const sender = (urlParameters.get("from") || "").trim().slice(0, 32);
+const initialOrnaments = urlParameters.get("ornaments") !== "0";
+if (recipient) document.title = `${recipient}，圣诞快乐 | 圣诞星云树`;
+
 const state = {
-  mode: "TREE",
-  ornamentsVisible: true,
+  mode: initialMode,
+  ornamentsVisible: initialOrnaments,
   cameraVisible: true,
   focusedPhoto: null,
   previousGesture: "",
@@ -29,6 +73,8 @@ const state = {
   photos: [],
   handLandmarker: null,
   stream: null,
+  cameraRequest: 0,
+  detectionLoopRunning: false,
   lastFrameTime: 0,
 };
 
@@ -56,7 +102,9 @@ const particles = Array.from({ length: 2800 }, () => ({
   angle: random() * TAU,
   k: 0.72 + random() * 0.30,
   size: 0.8 + random() * 2,
-  hue: [322, 330, 337, 344, 350, 356][Math.floor(random() * 6)],
+  hueIndex: Math.floor(random() * theme.hueOffsets.length),
+  scatterX: random(),
+  scatterY: random(),
 }));
 
 const ornaments = Array.from({ length: 110 }, () => ({
@@ -65,8 +113,28 @@ const ornaments = Array.from({ length: 110 }, () => ({
   k: 0.94 + random() * 0.13,
   size: 5 + random() * 6,
   phase: random() * TAU,
-  color: ["#ffc2dc", "#f48fb8", "#e879a8", "#fff0f6", "#ffb3ce"][Math.floor(random() * 5)],
+  color: theme.ornaments[Math.floor(random() * theme.ornaments.length)],
+  scatterX: random(),
+  scatterY: random(),
 }));
+
+const particleBuckets = Array.from({ length: theme.hueOffsets.length * 8 }, () => []);
+
+function createGlowSprite(color) {
+  const glowCanvas = document.createElement("canvas");
+  glowCanvas.width = 160;
+  glowCanvas.height = 160;
+  const glowContext = glowCanvas.getContext("2d");
+  const gradient = glowContext.createRadialGradient(80, 80, 1, 80, 80, 78);
+  gradient.addColorStop(0, `${color}aa`);
+  gradient.addColorStop(0.22, `${color}66`);
+  gradient.addColorStop(1, `${color}00`);
+  glowContext.fillStyle = gradient;
+  glowContext.fillRect(0, 0, 160, 160);
+  return glowCanvas;
+}
+
+const starGlowSprite = createGlowSprite(theme.glow);
 
 function mulberry32(seed) {
   return function () {
@@ -133,15 +201,11 @@ function drawPhoto(photo, x, y, width, height) {
     w = height * imageRatio;
   }
 
-  ctx.save();
-  ctx.shadowColor = "rgba(0,0,0,.55)";
-  ctx.shadowBlur = 18;
   ctx.fillStyle = "rgba(24,14,30,.92)";
   ctx.fillRect(x - w / 2 - 8, y - h / 2 - 8, w + 16, h + 16);
-  ctx.restore();
 
   ctx.drawImage(photo.image, x - w / 2, y - h / 2, w, h);
-  ctx.strokeStyle = "rgba(239,210,255,.9)";
+  ctx.strokeStyle = theme.starOutline;
   ctx.lineWidth = 2;
   ctx.strokeRect(x - w / 2 - 1, y - h / 2 - 1, w + 2, h + 2);
 }
@@ -153,6 +217,14 @@ function setMode(mode) {
     button.classList.toggle("active", button.dataset.mode === mode);
   });
 }
+
+function syncOrnamentLabel() {
+  ornamentButton.querySelector("span").textContent =
+    `彩灯：${state.ornamentsVisible ? "开启" : "关闭"}`;
+}
+
+setMode(state.mode);
+syncOrnamentLabel();
 
 function grabPhoto() {
   if (state.mode !== "SCATTER" || state.photos.length === 0) {
@@ -189,16 +261,16 @@ function render(time) {
     innerHeight * 0.43,
     Math.max(innerWidth, innerHeight) * 0.72,
   );
-  gradient.addColorStop(0, "#351523");
-  gradient.addColorStop(0.55, "#1a0b12");
-  gradient.addColorStop(1, "#08060b");
+  gradient.addColorStop(0, theme.background[0]);
+  gradient.addColorStop(0.55, theme.background[1]);
+  gradient.addColorStop(1, theme.background[2]);
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, innerWidth, innerHeight);
 
   for (const star of stars) {
     const pulse = 0.75 + 0.25 * Math.sin(elapsed * 0.8 + star.phase);
     ctx.globalAlpha = star.alpha * pulse;
-    ctx.fillStyle = "#ffe5f0";
+    ctx.fillStyle = theme.snow;
     ctx.beginPath();
     ctx.arc(star.x * innerWidth, star.y * innerHeight, star.radius, 0, TAU);
     ctx.fill();
@@ -221,27 +293,45 @@ function render(time) {
   }
   const treeRotation = elapsed * 0.32 + state.rotation;
 
+  for (const bucket of particleBuckets) bucket.length = 0;
+
   for (let i = 0; i < particles.length; i += 1) {
     const particle = particles[i];
     let point;
     if (state.mode === "TREE") {
       point = project(particle.h, particle.angle, particle.k, metrics, treeRotation);
     } else {
-      const seed = i * 12.9898;
-      const sx = ((Math.sin(seed) * 43758.5453) % 1 + 1) % 1;
-      const sy = ((Math.sin(seed * 1.8) * 43758.5453) % 1 + 1) % 1;
       point = {
-        x: 150 + sx * (innerWidth - 300) + Math.cos(elapsed * 0.35 + i) * 8,
-        y: 90 + sy * (innerHeight - 180) + Math.sin(elapsed * 0.5 + i) * 12,
+        x: 150 + particle.scatterX * Math.max(0, innerWidth - 300) + Math.cos(elapsed * 0.35 + i) * 8,
+        y: 90 + particle.scatterY * Math.max(0, innerHeight - 180) + Math.sin(elapsed * 0.5 + i) * 12,
         perspective: 1,
       };
     }
     if (point.x < 0 || point.x >= innerWidth || point.y < 0 || point.y >= innerHeight) continue;
     const depth = 0.5 + 0.5 * Math.sin(particle.angle + treeRotation);
+    const depthBin = Math.min(7, Math.floor(depth * 8));
+    const bucket = particleBuckets[particle.hueIndex * 8 + depthBin];
+    bucket.push(
+      point.x,
+      point.y,
+      Math.max(0.7, particle.size * point.perspective * scale),
+    );
+  }
+
+  for (let bucketIndex = 0; bucketIndex < particleBuckets.length; bucketIndex += 1) {
+    const bucket = particleBuckets[bucketIndex];
+    if (bucket.length === 0) continue;
+    const hueIndex = Math.floor(bucketIndex / 8);
+    const depthBin = bucketIndex % 8;
+    const depth = (depthBin + 0.5) / 8;
     ctx.globalAlpha = 0.28 + depth * 0.48;
-    ctx.fillStyle = hsl(particle.hue, 68, 28 + depth * 40);
+    const hue = (theme.hue + theme.hueOffsets[hueIndex] + 360) % 360;
+    ctx.fillStyle = hsl(hue, 68, 28 + depth * 40);
     ctx.beginPath();
-    ctx.arc(point.x, point.y, Math.max(0.7, particle.size * point.perspective * scale), 0, TAU);
+    for (let i = 0; i < bucket.length; i += 3) {
+      ctx.moveTo(bucket[i] + bucket[i + 2], bucket[i + 1]);
+      ctx.arc(bucket[i], bucket[i + 1], bucket[i + 2], 0, TAU);
+    }
     ctx.fill();
   }
   ctx.globalAlpha = 1;
@@ -252,12 +342,9 @@ function render(time) {
       if (state.mode === "TREE") {
         point = project(ornament.h, ornament.angle, ornament.k, metrics, treeRotation);
       } else {
-        const seed = ornament.phase * 31.415;
-        const sx = ((Math.sin(seed) * 43758.5453) % 1 + 1) % 1;
-        const sy = ((Math.sin(seed * 1.37) * 43758.5453) % 1 + 1) % 1;
         point = {
-          x: 150 + sx * (innerWidth - 300),
-          y: 100 + sy * (innerHeight - 220),
+          x: 150 + ornament.scatterX * Math.max(0, innerWidth - 300),
+          y: 100 + ornament.scatterY * Math.max(0, innerHeight - 220),
           perspective: 1,
         };
       }
@@ -277,14 +364,18 @@ function render(time) {
   if (state.mode === "TREE") {
     const starX = metrics.cx;
     const starY = metrics.cy - 0.50 * metrics.treeHeight;
-    ctx.save();
-    ctx.shadowColor = "#ffb5d2";
-    ctx.shadowBlur = 34;
-    ctx.fillStyle = "#fff0f6";
-    ctx.strokeStyle = "#f4a8c3";
+    const glowSize = 160 * scale;
+    ctx.drawImage(
+      starGlowSprite,
+      starX - glowSize / 2,
+      starY - glowSize / 2,
+      glowSize,
+      glowSize,
+    );
+    ctx.fillStyle = theme.star;
+    ctx.strokeStyle = theme.starOutline;
     ctx.lineWidth = 2;
     drawStar(starX, starY, 24 * scale, 10 * scale, elapsed * 0.4);
-    ctx.restore();
   }
 
   for (const flake of snow) {
@@ -295,12 +386,32 @@ function render(time) {
       Math.sin(elapsed * 0.8 + flake.phase) * flake.sway
     ) % innerWidth;
     ctx.globalAlpha = 0.75;
-    ctx.fillStyle = "#f5d6e4";
+    ctx.fillStyle = theme.snow;
     ctx.beginPath();
     ctx.arc(x, y, flake.radius, 0, TAU);
     ctx.fill();
   }
   ctx.globalAlpha = 1;
+
+  if (recipient || sender) {
+    const centerY = innerHeight - (innerWidth <= 760 ? 123 : 62);
+    ctx.save();
+    ctx.textAlign = "center";
+    ctx.fillStyle = theme.star;
+    ctx.font = '16px "Microsoft YaHei", sans-serif';
+    ctx.fillText(
+      recipient ? `${recipient}，圣诞快乐` : "圣诞快乐",
+      innerWidth / 2,
+      centerY,
+      innerWidth - 48,
+    );
+    if (sender) {
+      ctx.fillStyle = theme.ornaments[0];
+      ctx.font = '12px "Microsoft YaHei", sans-serif';
+      ctx.fillText(`—— ${sender}`, innerWidth / 2, centerY + 22, innerWidth - 48);
+    }
+    ctx.restore();
+  }
 
   if (state.mode === "TREE") {
     for (const photo of state.photos) {
@@ -338,9 +449,12 @@ async function startCamera() {
   if (!navigator.mediaDevices?.getUserMedia) {
     cameraCard.classList.add("hidden");
     gestureStatus.textContent = "当前浏览器不支持摄像头，请使用按钮或键盘";
+    cameraButton.disabled = false;
+    cameraButton.textContent = "重试摄像头";
     return;
   }
 
+  const cameraRequest = ++state.cameraRequest;
   cameraButton.disabled = true;
   cameraButton.textContent = "正在开启…";
   let stream;
@@ -358,6 +472,11 @@ async function startCamera() {
   }
 
   state.stream = stream;
+  for (const track of stream.getTracks()) {
+    track.addEventListener("ended", () => {
+      if (state.stream === stream) stopCamera();
+    }, { once: true });
+  }
   video.srcObject = stream;
   try {
     await video.play();
@@ -369,13 +488,16 @@ async function startCamera() {
   cameraCard.classList.remove("hidden");
   state.cameraVisible = true;
   cameraButton.disabled = false;
-  cameraButton.textContent = "摄像头已开启";
+  cameraButton.textContent = "关闭摄像头";
   gestureStatus.textContent = "摄像头已开启，正在加载手势识别…";
 
   try {
-    await initHandLandmarker();
-    gestureStatus.textContent = "手势识别已就绪，请将手掌对准镜头";
+    await initHandLandmarker(cameraRequest);
+    if (cameraRequest === state.cameraRequest && state.stream?.active) {
+      gestureStatus.textContent = "手势识别已就绪，请将手掌对准镜头";
+    }
   } catch (error) {
+    if (cameraRequest !== state.cameraRequest) return;
     console.error("手势识别模型加载失败", error);
     const detail = error instanceof Error
       ? `${error.name}: ${error.message}`
@@ -384,32 +506,59 @@ async function startCamera() {
   }
 }
 
-async function initHandLandmarker() {
+function stopCamera() {
+  state.cameraRequest += 1;
+  state.detectionLoopRunning = false;
+  const stream = state.stream;
+  state.stream = null;
+  stream?.getTracks().forEach((track) => track.stop());
+  video.pause();
+  video.srcObject = null;
+  cameraCard.classList.add("hidden");
+  handCtx.clearRect(0, 0, handCanvas.width, handCanvas.height);
+  state.handLandmarker?.close();
+  state.handLandmarker = null;
+  state.lastFrameTime = 0;
+  cameraButton.disabled = false;
+  cameraButton.textContent = "开启摄像头";
+  gestureStatus.textContent = "摄像头已关闭，可使用按钮或键盘";
+}
+
+async function initHandLandmarker(cameraRequest) {
   if (state.handLandmarker) return;
-  const vision = await import("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21/+esm");
+  const vision = await import("./vendor/mediapipe/vision_bundle.mjs");
   const fileset = await vision.FilesetResolver.forVisionTasks(
-    "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21/wasm",
+    new URL("./vendor/mediapipe/wasm/", import.meta.url).href,
   );
   const options = {
     baseOptions: {
-      modelAssetPath:
-        "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
+      modelAssetPath: new URL(
+        "./vendor/mediapipe/hand_landmarker.task",
+        import.meta.url,
+      ).href,
     },
     runningMode: "VIDEO",
     numHands: 2,
   };
+  let landmarker;
   try {
-    state.handLandmarker = await vision.HandLandmarker.createFromOptions(fileset, {
+    landmarker = await vision.HandLandmarker.createFromOptions(fileset, {
       ...options,
       baseOptions: { ...options.baseOptions, delegate: "GPU" },
     });
   } catch (gpuError) {
     console.warn("GPU 手势识别不可用，尝试使用 CPU", gpuError);
-    state.handLandmarker = await vision.HandLandmarker.createFromOptions(fileset, {
+    landmarker = await vision.HandLandmarker.createFromOptions(fileset, {
       ...options,
       baseOptions: { ...options.baseOptions, delegate: "CPU" },
     });
   }
+  if (cameraRequest !== state.cameraRequest || !state.stream?.active) {
+    landmarker.close();
+    return;
+  }
+  state.handLandmarker = landmarker;
+  state.detectionLoopRunning = true;
   detectHands();
 }
 
@@ -446,6 +595,7 @@ function recognizeHands(result) {
 }
 
 function detectHands() {
+  if (!state.detectionLoopRunning) return;
   if (!state.handLandmarker || video.readyState < 2) {
     requestAnimationFrame(detectHands);
     return;
@@ -458,6 +608,7 @@ function detectHands() {
     } catch (error) {
       console.error("手势识别运行失败", error);
       gestureStatus.textContent = "手势识别运行失败，请刷新页面重试";
+      state.detectionLoopRunning = false;
       state.handLandmarker.close();
       state.handLandmarker = null;
       return;
@@ -490,8 +641,7 @@ function detectHands() {
     }
     if (gesture === "TWO_PINCH" && state.previousGesture !== "TWO_PINCH") {
       state.ornamentsVisible = !state.ornamentsVisible;
-      ornamentButton.querySelector("span").textContent =
-        `彩灯：${state.ornamentsVisible ? "开启" : "关闭"}`;
+      syncOrnamentLabel();
     }
 
     const labels = {
@@ -506,19 +656,21 @@ function detectHands() {
     gestureStatus.textContent = labels[gesture];
     state.previousGesture = gesture;
   }
-  requestAnimationFrame(detectHands);
+  if (state.detectionLoopRunning) requestAnimationFrame(detectHands);
 }
 
 startButton.addEventListener("click", startCamera);
-cameraButton.addEventListener("click", startCamera);
+cameraButton.addEventListener("click", () => {
+  if (state.stream?.active) stopCamera();
+  else startCamera();
+});
 noCameraButton.addEventListener("click", () => {
   welcome.remove();
   cameraCard.classList.add("hidden");
   gestureStatus.textContent = "按键模式";
 });
 cameraClose.addEventListener("click", () => {
-  cameraCard.classList.toggle("hidden");
-  state.cameraVisible = cameraCard.classList.contains("hidden") ? false : true;
+  stopCamera();
 });
 
 document.querySelectorAll(".mode-button").forEach((button) => {
@@ -526,6 +678,22 @@ document.querySelectorAll(".mode-button").forEach((button) => {
 });
 
 photoButton.addEventListener("click", () => photoInput.click());
+saveButton.addEventListener("click", () => {
+  canvas.toBlob((blob) => {
+    if (!blob) {
+      gestureStatus.textContent = "图片生成失败，请重试";
+      return;
+    }
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "圣诞星云贺卡.png";
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    gestureStatus.textContent = "贺卡图片已保存";
+  }, "image/png");
+});
+
 photoInput.addEventListener("change", () => {
   Array.from(photoInput.files).forEach((file) => {
     const image = new Image();
@@ -550,8 +718,7 @@ photoInput.addEventListener("change", () => {
 
 ornamentButton.addEventListener("click", () => {
   state.ornamentsVisible = !state.ornamentsVisible;
-  ornamentButton.querySelector("span").textContent =
-    `彩灯：${state.ornamentsVisible ? "开启" : "关闭"}`;
+  syncOrnamentLabel();
 });
 
 window.addEventListener("keydown", (event) => {
