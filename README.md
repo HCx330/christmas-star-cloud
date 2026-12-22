@@ -17,7 +17,7 @@ python3 -m http.server 8080
 在网站地址后使用查询参数定制主题、称呼、落款和初始场景：
 
 - `?theme=pink|gold|ice`：粉色、金色或冰蓝主题
-- `?to=小满&from=阿宁`：在画面和导出的贺卡上添加祝福语与落款
+- `?to=小满&from=阿宁`：在画面上添加祝福语与落款
 - `?mode=tree|scatter|focus&ornaments=1`：设置初始状态和彩灯
 
 例如：`https://hcx330.github.io/christmas-star-cloud/?theme=pink&to=小满&from=阿宁&mode=tree&ornaments=1`

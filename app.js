@@ -14,7 +14,6 @@ const cameraClose = document.querySelector("#cameraClose");
 const photoButton = document.querySelector("#photoButton");
 const photoInput = document.querySelector("#photoInput");
 const ornamentButton = document.querySelector("#ornamentButton");
-const saveButton = document.querySelector("#saveButton");
 const gestureStatus = document.querySelector("#gestureStatus");
 const photoCount = document.querySelector("#photoCount");
 
@@ -678,21 +677,6 @@ document.querySelectorAll(".mode-button").forEach((button) => {
 });
 
 photoButton.addEventListener("click", () => photoInput.click());
-saveButton.addEventListener("click", () => {
-  canvas.toBlob((blob) => {
-    if (!blob) {
-      gestureStatus.textContent = "图片生成失败，请重试";
-      return;
-    }
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "圣诞星云贺卡.png";
-    link.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    gestureStatus.textContent = "贺卡图片已保存";
-  }, "image/png");
-});
 
 photoInput.addEventListener("change", () => {
   Array.from(photoInput.files).forEach((file) => {
