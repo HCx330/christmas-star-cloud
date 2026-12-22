@@ -334,31 +334,50 @@ requestAnimationFrame(render);
 
 async function startCamera() {
   if (!navigator.mediaDevices?.getUserMedia) {
-    gestureStatus.textContent = "当前浏览器不支持摄像头";
+    welcome.classList.add("hidden");
+    cameraCard.classList.add("hidden");
+    gestureStatus.textContent = "当前浏览器不支持摄像头，请使用按钮或键盘";
     return;
   }
 
   cameraButton.disabled = true;
   cameraButton.textContent = "正在开启…";
+  let stream;
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({
+    stream = await navigator.mediaDevices.getUserMedia({
       video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } },
       audio: false,
     });
-    state.stream = stream;
-    video.srcObject = stream;
-    await video.play();
-    await initHandLandmarker();
-    welcome.classList.add("hidden");
-    cameraCard.classList.remove("hidden");
-    state.cameraVisible = true;
-    gestureStatus.textContent = "摄像头已开启";
-    cameraButton.textContent = "摄像头已开启";
   } catch (error) {
-    welcome.classList.remove("hidden");
-    gestureStatus.textContent = "请允许摄像头权限";
+    console.error("无法开启摄像头", error);
+    gestureStatus.textContent = `无法开启摄像头：${error.name || "请检查权限"}`;
     cameraButton.disabled = false;
-    cameraButton.textContent = "开启摄像头";
+    cameraButton.textContent = "重试摄像头";
+    return;
+  }
+
+  state.stream = stream;
+  video.srcObject = stream;
+  try {
+    await video.play();
+  } catch (error) {
+    console.error("摄像头预览播放失败", error);
+    gestureStatus.textContent = "摄像头已连接，但预览无法播放；可继续使用按键";
+  }
+
+  welcome.classList.add("hidden");
+  cameraCard.classList.remove("hidden");
+  state.cameraVisible = true;
+  cameraButton.disabled = false;
+  cameraButton.textContent = "摄像头已开启";
+  gestureStatus.textContent = "摄像头已开启，正在加载手势识别…";
+
+  try {
+    await initHandLandmarker();
+    gestureStatus.textContent = "摄像头已开启";
+  } catch (error) {
+    console.error("手势识别模型加载失败", error);
+    gestureStatus.textContent = "手势识别加载失败，请使用按钮或键盘控制";
   }
 }
 
