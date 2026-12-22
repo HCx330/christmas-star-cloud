@@ -18,8 +18,8 @@ body {
 
 body {
   background:
-    radial-gradient(circle at 50% 38%, rgba(89, 42, 99, 0.42), transparent 36rem),
-    linear-gradient(145deg, #10091a, #08070d 70%);
+    radial-gradient(circle at 50% 38%, rgba(102, 35, 66, 0.38), transparent 36rem),
+    linear-gradient(145deg, #160b12, #08070d 70%);
 }
 
 #scene {
