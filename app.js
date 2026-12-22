@@ -374,10 +374,10 @@ async function startCamera() {
 
   try {
     await initHandLandmarker();
-    gestureStatus.textContent = "摄像头已开启";
+    gestureStatus.textContent = "手势识别已就绪，请将手掌对准镜头";
   } catch (error) {
     console.error("手势识别模型加载失败", error);
-    gestureStatus.textContent = "手势识别加载失败，请使用按钮或键盘控制";
+    gestureStatus.textContent = "手势识别加载失败，请检查网络后刷新页面";
   }
 }
 
@@ -387,15 +387,26 @@ async function initHandLandmarker() {
   const fileset = await vision.FilesetResolver.forVisionTasks(
     "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/wasm",
   );
-  state.handLandmarker = await vision.HandLandmarker.createFromOptions(fileset, {
+  const options = {
     baseOptions: {
       modelAssetPath:
         "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
-      delegate: "GPU",
     },
     runningMode: "VIDEO",
     numHands: 2,
-  });
+  };
+  try {
+    state.handLandmarker = await vision.HandLandmarker.createFromOptions(fileset, {
+      ...options,
+      baseOptions: { ...options.baseOptions, delegate: "GPU" },
+    });
+  } catch (gpuError) {
+    console.warn("GPU 手势识别不可用，尝试使用 CPU", gpuError);
+    state.handLandmarker = await vision.HandLandmarker.createFromOptions(fileset, {
+      ...options,
+      baseOptions: { ...options.baseOptions, delegate: "CPU" },
+    });
+  }
   detectHands();
 }
 
@@ -438,7 +449,16 @@ function detectHands() {
   }
   if (video.currentTime !== state.lastFrameTime) {
     state.lastFrameTime = video.currentTime;
-    const result = state.handLandmarker.detectForVideo(video, performance.now());
+    let result;
+    try {
+      result = state.handLandmarker.detectForVideo(video, performance.now());
+    } catch (error) {
+      console.error("手势识别运行失败", error);
+      gestureStatus.textContent = "手势识别运行失败，请刷新页面重试";
+      state.handLandmarker.close();
+      state.handLandmarker = null;
+      return;
+    }
     const gesture = recognizeHands(result);
     handCtx.clearRect(0, 0, handCanvas.width, handCanvas.height);
 
