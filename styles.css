@@ -59,7 +59,7 @@ body {
 }
 
 .eyebrow {
-  color: #d8b6d9;
+  color: #efb4ca;
   font-size: 11px;
   letter-spacing: 0.32em;
 }
@@ -72,9 +72,9 @@ button {
 .mode-button,
 #photoButton,
 #ornamentButton {
-  border: 1px solid rgba(240, 199, 255, 0.24);
-  color: #f8edfb;
-  background: rgba(43, 29, 54, 0.86);
+  border: 1px solid rgba(255, 190, 216, 0.24);
+  color: #fff0f5;
+  background: rgba(49, 26, 40, 0.86);
   backdrop-filter: blur(14px);
   cursor: pointer;
 }
@@ -83,15 +83,15 @@ button {
   pointer-events: auto;
   border-radius: 999px;
   padding: 11px 18px;
-  background: linear-gradient(135deg, #8a4d9f, #563265);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.24);
+  background: linear-gradient(135deg, #e995b5, #a95378);
+  box-shadow: 0 10px 30px rgba(18, 5, 12, 0.3);
 }
 
 .text-button {
   display: block;
   margin: 12px auto 0;
   border: 0;
-  color: #bdaac1;
+  color: #d7adbd;
   background: transparent;
   cursor: pointer;
   font-size: 12px;
@@ -105,9 +105,9 @@ button {
   bottom: 18px;
   width: 210px;
   padding: 78px 14px 14px;
-  border: 1px solid rgba(236, 190, 255, 0.12);
+  border: 1px solid rgba(255, 181, 209, 0.14);
   border-radius: 22px;
-  background: rgba(17, 12, 24, 0.72);
+  background: rgba(25, 13, 21, 0.76);
   backdrop-filter: blur(18px);
   display: flex;
   flex-direction: column;
@@ -124,7 +124,7 @@ button {
 
 .panel h2 {
   margin: 0 0 7px;
-  color: #e8ccec;
+  color: #f0bfd1;
   text-align: center;
   font-size: 16px;
   font-weight: 500;
@@ -148,8 +148,8 @@ button {
 #photoButton:hover,
 #ornamentButton:hover,
 .mode-button.active {
-  background: rgba(104, 66, 119, 0.78);
-  border-color: rgba(255, 220, 255, 0.42);
+  background: rgba(132, 60, 89, 0.78);
+  border-color: rgba(255, 201, 222, 0.42);
   transform: translateX(2px);
 }
 
@@ -163,7 +163,7 @@ button {
 #photoButton small,
 #ornamentButton small {
   margin-top: 3px;
-  color: #bbaec0;
+  color: #d0adbc;
   font-size: 11px;
 }
 
@@ -171,9 +171,9 @@ button {
   margin-top: auto;
   display: grid;
   gap: 5px;
-  color: #c7b6cb;
+  color: #d0b2c0;
   font-size: 12px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-top: 1px solid rgba(255, 211, 228, 0.1);
   padding: 10px 4px 2px;
 }
 
@@ -185,9 +185,9 @@ button {
   width: 286px;
   aspect-ratio: 4 / 3.08;
   overflow: hidden;
-  border: 1px solid rgba(236, 190, 255, 0.18);
+  border: 1px solid rgba(255, 185, 211, 0.2);
   border-radius: 16px;
-  background: #100c16;
+  background: #160d12;
   box-shadow: 0 18px 50px rgba(0, 0, 0, 0.38);
   transition: opacity 180ms ease, transform 180ms ease;
 }
@@ -209,8 +209,8 @@ button {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  color: #ead2ea;
-  background: rgba(49, 31, 57, 0.88);
+  color: #f0d6e0;
+  background: rgba(51, 25, 38, 0.9);
   font-size: 12px;
 }
 
@@ -219,7 +219,7 @@ button {
   height: 28px;
   border: 0;
   border-radius: 50%;
-  color: #d8bfdc;
+  color: #e4becd;
   background: transparent;
   cursor: pointer;
 }
@@ -247,7 +247,7 @@ button {
   bottom: 16px;
   transform: translateX(-50%);
   max-width: calc(100% - 620px);
-  color: rgba(230, 209, 233, 0.64);
+  color: rgba(236, 204, 218, 0.68);
   text-align: center;
   font-size: 12px;
   pointer-events: none;
@@ -273,9 +273,9 @@ button {
 .welcome-card {
   width: min(420px, calc(100% - 40px));
   padding: 34px;
-  border: 1px solid rgba(240, 199, 255, 0.18);
+  border: 1px solid rgba(255, 188, 213, 0.2);
   border-radius: 24px;
-  background: rgba(29, 18, 36, 0.94);
+  background: rgba(35, 17, 27, 0.95);
   text-align: center;
   box-shadow: 0 28px 80px rgba(0, 0, 0, 0.5);
 }
@@ -289,13 +289,13 @@ button {
 
 .welcome-card p {
   margin: 0 0 22px;
-  color: #bfb1c2;
+  color: #d0b4c0;
   line-height: 1.7;
   font-size: 14px;
 }
 
 .sparkle {
-  color: #f2d2ff;
+  color: #ffd2e3;
   font-size: 34px;
 }
 
