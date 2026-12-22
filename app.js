@@ -58,7 +58,7 @@ const initialMode = modeNames[urlParameters.get("mode")?.toLowerCase()] || "TREE
 const recipient = (urlParameters.get("to") || "").trim().slice(0, 32);
 const sender = (urlParameters.get("from") || "").trim().slice(0, 32);
 const initialOrnaments = urlParameters.get("ornaments") !== "0";
-if (recipient) document.title = `${recipient}，圣诞快乐 | 圣诞星云树`;
+if (recipient) document.title = `${recipient}，圣诞快乐`;
 
 const state = {
   mode: initialMode,
