@@ -333,8 +333,9 @@ function render(time) {
 requestAnimationFrame(render);
 
 async function startCamera() {
+  welcome.remove();
+
   if (!navigator.mediaDevices?.getUserMedia) {
-    welcome.classList.add("hidden");
     cameraCard.classList.add("hidden");
     gestureStatus.textContent = "当前浏览器不支持摄像头，请使用按钮或键盘";
     return;
@@ -365,7 +366,6 @@ async function startCamera() {
     gestureStatus.textContent = "摄像头已连接，但预览无法播放；可继续使用按键";
   }
 
-  welcome.classList.add("hidden");
   cameraCard.classList.remove("hidden");
   state.cameraVisible = true;
   cameraButton.disabled = false;
@@ -489,7 +489,7 @@ function detectHands() {
 startButton.addEventListener("click", startCamera);
 cameraButton.addEventListener("click", startCamera);
 noCameraButton.addEventListener("click", () => {
-  welcome.classList.add("hidden");
+  welcome.remove();
   cameraCard.classList.add("hidden");
   gestureStatus.textContent = "按键模式";
 });
