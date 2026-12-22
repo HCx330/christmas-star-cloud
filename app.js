@@ -56,7 +56,7 @@ const particles = Array.from({ length: 2800 }, () => ({
   angle: random() * TAU,
   k: 0.72 + random() * 0.30,
   size: 0.8 + random() * 2,
-  hue: [332, 338, 342, 348, 280, 295][Math.floor(random() * 6)],
+  hue: [38, 43, 48, 52, 139, 151][Math.floor(random() * 6)],
 }));
 
 const ornaments = Array.from({ length: 110 }, () => ({
@@ -65,7 +65,7 @@ const ornaments = Array.from({ length: 110 }, () => ({
   k: 0.94 + random() * 0.13,
   size: 5 + random() * 6,
   phase: random() * TAU,
-  color: ["#ffd7ef", "#d8baff", "#bea0ff", "#fff5ff", "#d1dcff"][Math.floor(random() * 5)],
+  color: ["#f2d28e", "#d9b46d", "#dce8c7", "#fff3d6", "#c88762"][Math.floor(random() * 5)],
 }));
 
 function mulberry32(seed) {
@@ -189,9 +189,9 @@ function render(time) {
     innerHeight * 0.43,
     Math.max(innerWidth, innerHeight) * 0.72,
   );
-  gradient.addColorStop(0, "#321943");
-  gradient.addColorStop(0.55, "#170a20");
-  gradient.addColorStop(1, "#08060c");
+  gradient.addColorStop(0, "#203e34");
+  gradient.addColorStop(0.55, "#101e19");
+  gradient.addColorStop(1, "#070c0b");
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, innerWidth, innerHeight);
 
@@ -278,10 +278,10 @@ function render(time) {
     const starX = metrics.cx;
     const starY = metrics.cy - 0.50 * metrics.treeHeight;
     ctx.save();
-    ctx.shadowColor = "#edc9ff";
+    ctx.shadowColor = "#efd59b";
     ctx.shadowBlur = 34;
-    ctx.fillStyle = "#f5eaff";
-    ctx.strokeStyle = "#d7b7f0";
+    ctx.fillStyle = "#fff0ce";
+    ctx.strokeStyle = "#dfbd79";
     ctx.lineWidth = 2;
     drawStar(starX, starY, 24 * scale, 10 * scale, elapsed * 0.4);
     ctx.restore();
