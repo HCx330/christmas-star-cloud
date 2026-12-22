@@ -377,7 +377,10 @@ async function startCamera() {
     gestureStatus.textContent = "手势识别已就绪，请将手掌对准镜头";
   } catch (error) {
     console.error("手势识别模型加载失败", error);
-    gestureStatus.textContent = "手势识别加载失败，请检查网络后刷新页面";
+    const detail = error instanceof Error
+      ? `${error.name}: ${error.message}`
+      : String(error);
+    gestureStatus.textContent = `手势识别加载失败：${detail.slice(0, 70)}`;
   }
 }
 
