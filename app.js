@@ -189,9 +189,9 @@ function render(time) {
     innerHeight * 0.43,
     Math.max(innerWidth, innerHeight) * 0.72,
   );
-  gradient.addColorStop(0, "#203e34");
-  gradient.addColorStop(0.55, "#101e19");
-  gradient.addColorStop(1, "#070c0b");
+  gradient.addColorStop(0, "#321943");
+  gradient.addColorStop(0.55, "#170a20");
+  gradient.addColorStop(1, "#08060c");
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, innerWidth, innerHeight);
 
