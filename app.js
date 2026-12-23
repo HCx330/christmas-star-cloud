@@ -35,42 +35,8 @@ const themes = {
     accent2: "#a95378",
     accentGlow: "rgba(233,149,181,.42)",
   },
-  gold: {
-    hue: 42,
-    hueOffsets: [-15, -7, 0, 7, 13, 19],
-    ornaments: ["#ffe1a8", "#f2c46f", "#dba94f", "#fff4d6", "#f6d89a"],
-    glow: "#ffe0a3",
-    star: "#fff5d9",
-    starOutline: "#e5bd69",
-    snow: "#f7e6c8",
-    background: ["#3b2814", "#1c130c", "#090705"],
-    particleSatNear: 72,
-    particleLightNear: 60,
-    particleLightFar: 88,
-    accent: "#f2c46f",
-    accent2: "#b58a3d",
-    accentGlow: "rgba(242,196,111,.38)",
-  },
-  ice: {
-    hue: 190,
-    hueOffsets: [-15, -7, 0, 7, 13, 19],
-    ornaments: ["#bcecff", "#a8dff4", "#d5f4ff", "#f2fbff", "#92cfe9"],
-    glow: "#bcecff",
-    star: "#effaff",
-    starOutline: "#9bd7ed",
-    snow: "#d8f0fa",
-    background: ["#142b3a", "#0b1822", "#060a10"],
-    particleSatNear: 64,
-    particleLightNear: 46,
-    particleLightFar: 82,
-    accent: "#a8dff4",
-    accent2: "#5d98b2",
-    accentGlow: "rgba(168,223,244,.36)",
-  },
 };
-const requestedTheme = urlParameters.get("theme")?.toLowerCase();
-const themeName = themes[requestedTheme] ? requestedTheme : "pink";
-const theme = themes[themeName];
+const theme = themes.pink;
 document.documentElement.style.setProperty("--accent", theme.accent);
 document.documentElement.style.setProperty("--accent-2", theme.accent2);
 document.documentElement.style.setProperty("--glow", theme.accentGlow);
