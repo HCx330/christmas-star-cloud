@@ -11,7 +11,7 @@ const isSmallOrLowPowerDevice =
   window.matchMedia("(max-width: 760px)").matches ||
   (navigator.hardwareConcurrency > 0 && navigator.hardwareConcurrency <= 4) ||
   (navigator.deviceMemory > 0 && navigator.deviceMemory <= 4);
-const TARGET_FRAME_INTERVAL = isSmallOrLowPowerDevice ? 1000 / 24 : 1000 / 30;
+const TARGET_FRAME_INTERVAL = isSmallOrLowPowerDevice ? 1000 / 30 : 1000 / 60;
 let pageIsVisible = !document.hidden;
 let sampleFrameCount = 0;
 let sampleFrameTotal = 0;
@@ -345,11 +345,14 @@ function projectSpiral(progress, metrics, rotation) {
   };
 }
 
-function drawTreeBranches(metrics, scale) {
+
+let branchCacheCanvas = null;
+let branchCacheKey = "";
+function drawTreeBranchesToContext(targetCtx, metrics, scale) {
   // Sculpted, overlapping boughs: a readable fir silhouette instead of flat guide-lines.
-  ctx.save();
-  ctx.lineJoin = "round";
-  ctx.lineCap = "round";
+  targetCtx.save();
+  targetCtx.lineJoin = "round";
+  targetCtx.lineCap = "round";
   const palette = [
     ["#ffe4ef", "#f18bb8", "#a94378"],
     ["#ffd7e8", "#e978aa", "#87345f"],
@@ -380,64 +383,79 @@ function drawTreeBranches(metrics, scale) {
         const tipY = y1 + drop * 0.15;
         const thick = (3.5 + p * 8.5) * scale * perspective;
         const colors = palette[(tier + j) % palette.length];
-        const grad = ctx.createLinearGradient(x0, y0 - thick, x1, y1 + thick);
+        const grad = targetCtx.createLinearGradient(x0, y0 - thick, x1, y1 + thick);
         grad.addColorStop(0, colors[0]);
         grad.addColorStop(0.48, colors[1]);
         grad.addColorStop(1, colors[2]);
-        ctx.globalAlpha = pass === 0 ? 0.50 : 0.88;
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.moveTo(x0, y0);
-        ctx.quadraticCurveTo(
+        targetCtx.globalAlpha = pass === 0 ? 0.50 : 0.88;
+        targetCtx.fillStyle = grad;
+        targetCtx.beginPath();
+        targetCtx.moveTo(x0, y0);
+        targetCtx.quadraticCurveTo(
           metrics.cx + side * reach * 0.42,
           y0 + drop * 0.10,
           x1 - side * thick * 0.35,
           y1 - thick * 0.18,
         );
-        ctx.quadraticCurveTo(tipX, tipY, x1 - side * thick * 1.45, y1 + thick * 0.62);
-        ctx.quadraticCurveTo(
+        targetCtx.quadraticCurveTo(tipX, tipY, x1 - side * thick * 1.45, y1 + thick * 0.62);
+        targetCtx.quadraticCurveTo(
           metrics.cx + side * reach * 0.50,
           y0 + drop * 0.62,
           x0,
           y0 + thick * 0.30,
         );
-        ctx.closePath();
-        ctx.fill();
+        targetCtx.closePath();
+        targetCtx.fill();
         if (pass === 1) {
-          ctx.globalAlpha = 0.36;
-          ctx.strokeStyle = "#fff3f8";
-          ctx.lineWidth = Math.max(0.7, 1.1 * scale);
-          ctx.beginPath();
-          ctx.moveTo(x0, y0 - thick * 0.08);
-          ctx.quadraticCurveTo(metrics.cx + side * reach * 0.46, y0 + drop * 0.03, x1 - side * thick, y1 - thick * 0.12);
-          ctx.stroke();
+          targetCtx.globalAlpha = 0.36;
+          targetCtx.strokeStyle = "#fff3f8";
+          targetCtx.lineWidth = Math.max(0.7, 1.1 * scale);
+          targetCtx.beginPath();
+          targetCtx.moveTo(x0, y0 - thick * 0.08);
+          targetCtx.quadraticCurveTo(metrics.cx + side * reach * 0.46, y0 + drop * 0.03, x1 - side * thick, y1 - thick * 0.12);
+          targetCtx.stroke();
           // Fine needle highlights make each bough read as foliage, not a flat ribbon.
-          ctx.globalAlpha = 0.32;
-          ctx.strokeStyle = colors[0];
-          ctx.lineWidth = Math.max(0.55, 0.85 * scale);
+          targetCtx.globalAlpha = 0.32;
+          targetCtx.strokeStyle = colors[0];
+          targetCtx.lineWidth = Math.max(0.55, 0.85 * scale);
           for (let needle = 1; needle <= 3; needle += 1) {
             const t = needle / 4;
             const nx = x0 + (x1 - x0) * t;
             const ny = y0 + (y1 - y0) * t;
             const spread = thick * (0.45 + t * 0.45);
-            ctx.beginPath();
-            ctx.moveTo(nx, ny);
-            ctx.lineTo(nx + side * spread * 0.55 - Math.sign(side || 1) * spread * 0.42, ny + spread * 0.55);
-            ctx.stroke();
+            targetCtx.beginPath();
+            targetCtx.moveTo(nx, ny);
+            targetCtx.lineTo(nx + side * spread * 0.55 - Math.sign(side || 1) * spread * 0.42, ny + spread * 0.55);
+            targetCtx.stroke();
           }
         }
       }
     }
   }
   // Soft, narrow inner core keeps the tree visually connected.
-  const core = ctx.createLinearGradient(metrics.cx - 18 * scale, 0, metrics.cx + 18 * scale, 0);
+  const core = targetCtx.createLinearGradient(metrics.cx - 18 * scale, 0, metrics.cx + 18 * scale, 0);
   core.addColorStop(0, "rgba(111,39,75,.12)");
   core.addColorStop(0.5, "rgba(255,222,237,.34)");
   core.addColorStop(1, "rgba(111,39,75,.12)");
-  ctx.globalAlpha = 0.9;
-  ctx.fillStyle = core;
-  ctx.fillRect(metrics.cx - 8 * scale, metrics.cy - metrics.treeHeight * 0.43, 16 * scale, metrics.treeHeight * 0.88);
-  ctx.restore();
+  targetCtx.globalAlpha = 0.9;
+  targetCtx.fillStyle = core;
+  targetCtx.fillRect(metrics.cx - 8 * scale, metrics.cy - metrics.treeHeight * 0.43, 16 * scale, metrics.treeHeight * 0.88);
+  targetCtx.restore();
+}
+
+
+function drawTreeBranches(metrics, scale) {
+  const key = [canvas.width, canvas.height, metrics.cx, metrics.cy, metrics.treeHeight, metrics.radius, scale].join(":");
+  if (!branchCacheCanvas || branchCacheKey !== key) {
+    branchCacheCanvas = document.createElement("canvas");
+    branchCacheCanvas.width = canvas.width;
+    branchCacheCanvas.height = canvas.height;
+    const branchCtx = branchCacheCanvas.getContext("2d");
+    branchCtx.setTransform(renderDpr, 0, 0, renderDpr, 0, 0);
+    drawTreeBranchesToContext(branchCtx, metrics, scale);
+    branchCacheKey = key;
+  }
+  ctx.drawImage(branchCacheCanvas, 0, 0, innerWidth, innerHeight);
 }
 
 function drawLightRibbon(metrics, rotation, scale) {
