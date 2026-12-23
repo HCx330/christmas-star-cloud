@@ -3,6 +3,12 @@ const ctx = canvas.getContext("2d");
 const video = document.querySelector("#camera");
 const handCanvas = document.querySelector("#handCanvas");
 const handCtx = handCanvas.getContext("2d");
+let renderDpr = 1;
+let backgroundCanvas;
+let lastFrameTime = 0;
+let sampleFrameCount = 0;
+let sampleFrameTotal = 0;
+let adaptiveQuality = 1;
 
 const welcome = document.querySelector("#welcome");
 const cameraCard = document.querySelector("#cameraCard");
@@ -110,7 +116,7 @@ const ornaments = Array.from({ length: 126 }, () => ({
   k: 0.94 + random() * 0.13,
   size: 3.8 + random() * 5.2,
   phase: random() * TAU,
-  color: theme.ornaments[Math.floor(random() * theme.ornaments.length)],
+  colorIndex: Math.floor(random() * theme.ornaments.length),
   scatterX: random(),
   scatterY: random(),
   shape: random() > 0.88 ? "hex" : "sphere",
@@ -133,15 +139,73 @@ function mulberry32(seed) {
 }
 
 function resize() {
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  canvas.width = Math.floor(innerWidth * dpr);
-  canvas.height = Math.floor(innerWidth === 0 ? 1 : innerHeight * dpr);
+  renderDpr = Math.min(
+    window.devicePixelRatio || 1,
+    innerWidth < 600 ? 1.35 : 1.75,
+    Math.sqrt(3200000 / Math.max(1, innerWidth * innerHeight)),
+  );
+  canvas.width = Math.floor(innerWidth * renderDpr);
+  canvas.height = Math.floor(innerWidth === 0 ? 1 : innerHeight * renderDpr);
   canvas.style.width = `${innerWidth}px`;
   canvas.style.height = `${innerHeight}px`;
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.setTransform(renderDpr, 0, 0, renderDpr, 0, 0);
+  drawStaticBackground();
 
   handCanvas.width = handCanvas.clientWidth;
   handCanvas.height = handCanvas.clientHeight;
+}
+
+function drawStaticBackground() {
+  backgroundCanvas = document.createElement("canvas");
+  backgroundCanvas.width = canvas.width;
+  backgroundCanvas.height = canvas.height;
+  const backgroundContext = backgroundCanvas.getContext("2d");
+  backgroundContext.setTransform(renderDpr, 0, 0, renderDpr, 0, 0);
+
+  const gradient = backgroundContext.createRadialGradient(
+    innerWidth * 0.5,
+    innerHeight * 0.43,
+    20,
+    innerWidth * 0.5,
+    innerHeight * 0.43,
+    Math.max(innerWidth, innerHeight) * 0.72,
+  );
+  gradient.addColorStop(0, theme.background[0]);
+  gradient.addColorStop(0.55, theme.background[1]);
+  gradient.addColorStop(1, theme.background[2]);
+  backgroundContext.fillStyle = gradient;
+  backgroundContext.fillRect(0, 0, innerWidth, innerHeight);
+
+  backgroundContext.save();
+  backgroundContext.globalCompositeOperation = "screen";
+  backgroundContext.globalAlpha = 0.18;
+  const nebula = backgroundContext.createRadialGradient(
+    innerWidth * 0.52,
+    innerHeight * 0.48,
+    0,
+    innerWidth * 0.52,
+    innerHeight * 0.48,
+    Math.min(innerWidth, innerHeight) * 0.58,
+  );
+  nebula.addColorStop(0, "#a82b60");
+  nebula.addColorStop(0.42, "#6b1c48");
+  nebula.addColorStop(1, "rgba(90,20,55,0)");
+  backgroundContext.fillStyle = nebula;
+  backgroundContext.fillRect(0, 0, innerWidth, innerHeight);
+  backgroundContext.globalAlpha = 0.11;
+  const nebulaEdge = backgroundContext.createRadialGradient(
+    innerWidth * 0.73,
+    innerHeight * 0.36,
+    0,
+    innerWidth * 0.73,
+    innerHeight * 0.36,
+    Math.min(innerWidth, innerHeight) * 0.44,
+  );
+  nebulaEdge.addColorStop(0, "#e65087");
+  nebulaEdge.addColorStop(1, "rgba(90,20,55,0)");
+  backgroundContext.fillStyle = nebulaEdge;
+  backgroundContext.fillRect(0, 0, innerWidth, innerHeight);
+  backgroundContext.restore();
 }
 
 function createParticleSprite(color, glint = false) {
@@ -182,6 +246,52 @@ function createParticleSprite(color, glint = false) {
 
 const particleSprites = theme.particleColors.map((color) => createParticleSprite(color));
 const glintSprites = theme.particleColors.map((color) => createParticleSprite(color, true));
+
+function createOrnamentSprite(color, shape) {
+  const sprite = document.createElement("canvas");
+  sprite.width = 64;
+  sprite.height = 64;
+  const spriteContext = sprite.getContext("2d");
+  const glow = spriteContext.createRadialGradient(32, 32, 9, 32, 32, 32);
+  glow.addColorStop(0, `${color}66`);
+  glow.addColorStop(1, `${color}00`);
+  spriteContext.fillStyle = glow;
+  spriteContext.fillRect(0, 0, 64, 64);
+
+  const ball = spriteContext.createRadialGradient(23, 21, 1, 32, 33, 22);
+  ball.addColorStop(0, "#ffffff");
+  ball.addColorStop(0.18, color);
+  ball.addColorStop(0.76, color);
+  ball.addColorStop(1, theme.starOutline);
+  spriteContext.fillStyle = ball;
+  spriteContext.beginPath();
+  if (shape === "hex") {
+    for (let side = 0; side < 6; side += 1) {
+      const angle = -Math.PI / 2 + side * Math.PI / 3;
+      const x = 32 + Math.cos(angle) * 21;
+      const y = 32 + Math.sin(angle) * 21;
+      if (side === 0) spriteContext.moveTo(x, y);
+      else spriteContext.lineTo(x, y);
+    }
+    spriteContext.closePath();
+  } else {
+    spriteContext.arc(32, 32, 21, 0, TAU);
+  }
+  spriteContext.fill();
+  spriteContext.strokeStyle = "rgba(255,255,255,.48)";
+  spriteContext.lineWidth = 1.1;
+  spriteContext.stroke();
+  spriteContext.fillStyle = "rgba(255,255,255,.82)";
+  spriteContext.beginPath();
+  spriteContext.ellipse(25, 23, 4.5, 2.4, -0.5, 0, TAU);
+  spriteContext.fill();
+  return sprite;
+}
+
+const ornamentSprites = theme.ornaments.map((color) => ({
+  sphere: createOrnamentSprite(color, "sphere"),
+  hex: createOrnamentSprite(color, "hex"),
+}));
 
 window.addEventListener("resize", resize);
 resize();
@@ -385,54 +495,28 @@ function grabPhoto() {
 
 function render(time) {
   const elapsed = time / 1000;
-  ctx.clearRect(0, 0, innerWidth, innerHeight);
+  const frameDelta = lastFrameTime
+    ? Math.min(0.05, Math.max(0, time - lastFrameTime) / 1000)
+    : 1 / 60;
+  lastFrameTime = time;
+  sampleFrameTotal += frameDelta * 1000;
+  sampleFrameCount += 1;
+  if (sampleFrameCount >= 36) {
+    const averageFrameTime = sampleFrameTotal / sampleFrameCount;
+    if (averageFrameTime > 18.5) {
+      adaptiveQuality = Math.max(0.38, adaptiveQuality * 0.84);
+    } else if (averageFrameTime < 15.5) {
+      adaptiveQuality = Math.min(1, adaptiveQuality + 0.06);
+    }
+    sampleFrameCount = 0;
+    sampleFrameTotal = 0;
+  }
 
-  const gradient = ctx.createRadialGradient(
-    innerWidth * 0.5,
-    innerHeight * 0.43,
-    20,
-    innerWidth * 0.5,
-    innerHeight * 0.43,
-    Math.max(innerWidth, innerHeight) * 0.72,
-  );
-  gradient.addColorStop(0, theme.background[0]);
-  gradient.addColorStop(0.55, theme.background[1]);
-  gradient.addColorStop(1, theme.background[2]);
-  ctx.fillStyle = gradient;
-  ctx.fillRect(0, 0, innerWidth, innerHeight);
+  ctx.drawImage(backgroundCanvas, 0, 0, innerWidth, innerHeight);
 
-  ctx.save();
-  ctx.globalCompositeOperation = "screen";
-  ctx.globalAlpha = 0.18;
-  const nebula = ctx.createRadialGradient(
-    innerWidth * 0.52,
-    innerHeight * 0.48,
-    0,
-    innerWidth * 0.52,
-    innerHeight * 0.48,
-    Math.min(innerWidth, innerHeight) * 0.58,
-  );
-  nebula.addColorStop(0, "#a82b60");
-  nebula.addColorStop(0.42, "#6b1c48");
-  nebula.addColorStop(1, "rgba(90,20,55,0)");
-  ctx.fillStyle = nebula;
-  ctx.fillRect(0, 0, innerWidth, innerHeight);
-  ctx.globalAlpha = 0.11;
-  const nebulaEdge = ctx.createRadialGradient(
-    innerWidth * 0.73,
-    innerHeight * 0.36,
-    0,
-    innerWidth * 0.73,
-    innerHeight * 0.36,
-    Math.min(innerWidth, innerHeight) * 0.44,
-  );
-  nebulaEdge.addColorStop(0, "#e65087");
-  nebulaEdge.addColorStop(1, "rgba(90,20,55,0)");
-  ctx.fillStyle = nebulaEdge;
-  ctx.fillRect(0, 0, innerWidth, innerHeight);
-  ctx.restore();
-
-  for (const star of stars) {
+  const starCount = Math.ceil(stars.length * adaptiveQuality);
+  for (let i = 0; i < starCount; i += 1) {
+    const star = stars[i];
     const pulse = 0.75 + 0.25 * Math.sin(elapsed * 0.8 + star.phase);
     ctx.globalAlpha = star.alpha * pulse;
     ctx.fillStyle = theme.snow;
@@ -458,9 +542,10 @@ function render(time) {
     cameraDistance: 1400 * scale,
   };
   if (state.mode === "SCATTER") {
-    state.rotation += ((state.cameraX - 0.5) * Math.PI * 1.5 - state.rotation) * 0.03;
+    const targetRotation = (state.cameraX - 0.5) * Math.PI * 1.5;
+    state.rotation += (targetRotation - state.rotation) * (1 - Math.exp(-1.83 * frameDelta));
   } else {
-    state.rotation += 0.003;
+    state.rotation += 0.18 * frameDelta;
   }
   const treeRotation = elapsed * 0.32 + state.rotation;
 
@@ -516,7 +601,8 @@ function render(time) {
     ctx.globalAlpha = 1;
   }
 
-  const particleCount = innerWidth <= 600 ? 4100 : innerWidth <= 1030 ? 6800 : particles.length;
+  const baseParticleCount = innerWidth <= 600 ? 4100 : innerWidth <= 1030 ? 6800 : particles.length;
+  const particleCount = Math.floor(baseParticleCount * adaptiveQuality);
   const treeScale = state.mode === "TREE" ? scale : 1;
   ctx.globalCompositeOperation = "lighter";
   for (const [kind, layer] of particleDrawOrder) {
@@ -552,7 +638,9 @@ function render(time) {
   if (state.mode === "TREE") drawLightRibbon(metrics, treeRotation, scale);
 
   if (state.ornamentsVisible) {
-    ornaments.forEach((ornament) => {
+    const ornamentCount = Math.ceil(ornaments.length * adaptiveQuality);
+    for (let i = 0; i < ornamentCount; i += 1) {
+      const ornament = ornaments[i];
       let point;
       if (state.mode === "TREE") {
         point = project(ornament.h, ornament.angle, ornament.k, metrics, treeRotation);
@@ -566,47 +654,19 @@ function render(time) {
       const pulse = 0.75 + 0.25 * Math.sin(elapsed * 3.5 + ornament.phase);
       const sizeFactor = 0.75 + (1 - ornament.h) * 0.55;
       const r = Math.max(3, ornament.size * sizeFactor * point.perspective * scale * pulse);
-      ctx.save();
-      ctx.shadowColor = "rgba(0,0,0,.32)";
-      ctx.shadowBlur = r * 0.65;
-      ctx.shadowOffsetY = r * 0.35;
-      const ball = ctx.createRadialGradient(
-        point.x - r * 0.34,
-        point.y - r * 0.38,
-        r * 0.08,
-        point.x + r * 0.18,
-        point.y + r * 0.22,
-        r,
-      );
-      ball.addColorStop(0, "#ffffff");
-      ball.addColorStop(0.15, ornament.color);
-      ball.addColorStop(0.72, ornament.color);
-      ball.addColorStop(1, theme.starOutline);
-      ctx.fillStyle = ball;
-      ctx.beginPath();
-      if (ornament.shape === "hex") {
-        for (let side = 0; side < 6; side += 1) {
-          const theta = -Math.PI / 2 + side * Math.PI / 3;
-          const x = point.x + Math.cos(theta) * r;
-          const y = point.y + Math.sin(theta) * r;
-          if (side === 0) ctx.moveTo(x, y);
-          else ctx.lineTo(x, y);
-        }
-        ctx.closePath();
-      } else {
-        ctx.arc(point.x, point.y, r, 0, TAU);
-      }
-      ctx.fill();
-      ctx.shadowColor = "transparent";
-      ctx.strokeStyle = "rgba(255,255,255,.38)";
-      ctx.lineWidth = Math.max(0.7, r * 0.09);
-      ctx.stroke();
-      ctx.restore();
-    });
+      const sprites = ornamentSprites[ornament.colorIndex];
+      const sprite = ornament.shape === "hex" ? sprites.hex : sprites.sphere;
+      const size = r * 2.8;
+      ctx.globalAlpha = 0.82 + pulse * 0.18;
+      ctx.drawImage(sprite, point.x - size / 2, point.y - size / 2, size, size);
+    }
+    ctx.globalAlpha = 1;
   }
 
   if (state.mode === "TREE" && state.ornamentsVisible) {
-    spiralLights.forEach((light) => {
+    const lightCount = Math.ceil(spiralLights.length * adaptiveQuality);
+    for (let i = 0; i < lightCount; i += 1) {
+      const light = spiralLights[i];
       const point = project(light.h, light.angle, light.k, metrics, treeRotation);
       const pulse = 0.72 + 0.28 * Math.sin(elapsed * 4.2 + light.phase);
       const r = Math.max(1.2, 2.1 * point.perspective * scale * pulse);
@@ -619,7 +679,7 @@ function render(time) {
       ctx.arc(point.x, point.y, r, 0, TAU);
       ctx.fill();
       ctx.restore();
-    });
+    }
   }
 
   if (state.mode === "TREE") {
