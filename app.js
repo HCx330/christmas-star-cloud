@@ -11,11 +11,11 @@ const isSmallOrLowPowerDevice =
   window.matchMedia("(max-width: 760px)").matches ||
   (navigator.hardwareConcurrency > 0 && navigator.hardwareConcurrency <= 4) ||
   (navigator.deviceMemory > 0 && navigator.deviceMemory <= 4);
-const TARGET_FRAME_INTERVAL = isSmallOrLowPowerDevice ? 1000 / 30 : 1000 / 40;
+const TARGET_FRAME_INTERVAL = isSmallOrLowPowerDevice ? 1000 / 24 : 1000 / 30;
 let pageIsVisible = !document.hidden;
 let sampleFrameCount = 0;
 let sampleFrameTotal = 0;
-let adaptiveQuality = 1;
+let adaptiveQuality = 0.72;
 
 const welcome = document.querySelector("#welcome");
 const cameraCard = document.querySelector("#cameraCard");
@@ -76,7 +76,7 @@ const state = {
 
 const TAU = Math.PI * 2;
 const random = mulberry32(20261225);
-const snow = Array.from({ length: 240 }, () => ({
+const snow = Array.from({ length: 90 }, () => ({
   x: random(),
   y: random(),
   radius: 0.8 + random() * 1.8,
@@ -85,7 +85,7 @@ const snow = Array.from({ length: 240 }, () => ({
   phase: random() * TAU,
 }));
 
-const stars = Array.from({ length: 620 }, () => ({
+const stars = Array.from({ length: 260 }, () => ({
   x: random(),
   y: random(),
   radius: 0.4 + random() * 1.2,
@@ -93,7 +93,7 @@ const stars = Array.from({ length: 620 }, () => ({
   phase: random() * TAU,
 }));
 
-const PARTICLE_BUDGET = isSmallOrLowPowerDevice ? 2600 : 3900;
+const PARTICLE_BUDGET = isSmallOrLowPowerDevice ? 1100 : 1900;
 const particles = Array.from({ length: PARTICLE_BUDGET }, () => {
   const layerPosition = random();
   const kindRoll = random();
@@ -118,7 +118,7 @@ const particleLayers = {
 };
 const particleDrawOrder = Object.entries(particleLayers);
 
-const ornaments = Array.from({ length: 96 }, () => ({
+const ornaments = Array.from({ length: 56 }, () => ({
   h: Math.pow(random(), 1.12),
   angle: random() * TAU,
   k: 0.94 + random() * 0.13,
@@ -130,7 +130,7 @@ const ornaments = Array.from({ length: 96 }, () => ({
   shape: random() > 0.88 ? "hex" : "sphere",
 }));
 
-const spiralLights = Array.from({ length: 180 }, (_, index) => ({
+const spiralLights = Array.from({ length: 100 }, (_, index) => ({
   h: index / 119,
   angle: (index / 119) * TAU * 3.75,
   k: 0.91 + (index % 5) * 0.018,
@@ -442,7 +442,7 @@ function drawTreeBranches(metrics, scale) {
 
 function drawLightRibbon(metrics, rotation, scale) {
   if (!state.ornamentsVisible) return;
-  const steps = 240;
+  const steps = 120;
   const strands = [
     { offset: 0, color: theme.particleColors[4], width: 1.8, alpha: 0.9 },
     { offset: 0.055, color: theme.particleColors[3], width: 0.8, alpha: 0.42 },
