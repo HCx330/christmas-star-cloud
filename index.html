@@ -142,7 +142,7 @@ input[type=checkbox]{width:19px;height:19px;cursor:pointer}
 <canvas id="scene" aria-label="会随拖动旋转的圣诞星云树"></canvas>
 <div id="ui">
   <header>
-    <div class="brand"><svg aria-hidden="true" viewBox="0 0 24 24"><g id="needle"><path d="M12 1v22M9.5 3.2 12 5.7l2.5-2.5M8.5 6 12 9.5 15.5 6M9.5 20.8 12 18.3l2.5 2.5M8.5 18l3.5-3.5 3.5 3.5"/></g><use href="#needle" transform="rotate(60 12 12)"/><use href="#needle" transform="rotate(120 12 12)"/></svg><div><h1>圣诞星云树</h1><small>CHRISTMAS NEBULA</small></div></div>
+    <div class="brand"><h1>圣诞节快乐</h1></div>
     <div class="tools">
       <button id="cameraButton" class="glass" aria-label="开启手势" aria-pressed="false" title="开启摄像头手势 (C)"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="M16 10l6-3v10l-6-3"/><circle cx="7" cy="10" r="1"/></svg><span>开启手势</span></button>
       <button id="card" class="glass" aria-label="制作贺卡" title="制作贺卡"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m3 6 9 7 9-7"/></svg><span>制作贺卡</span></button>
@@ -152,7 +152,7 @@ input[type=checkbox]{width:19px;height:19px;cursor:pointer}
   </header>
   <div class="hint" id="hint"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 12V5a1.5 1.5 0 0 1 3 0v5-7a1.5 1.5 0 1 1 3 0v7-5a1.5 1.5 0 0 1 3 0v6-3a1.5 1.5 0 1 1 3 0v7c0 4-3 7-7 7s-5-2-7-5l-3-5c-.6-1 1-3 2.5-1L8 14Z"/></svg><span class="desktop">拖动旋转　·　滚轮缩放　·　轻点画面点亮星光</span><span class="mobile">拖动旋转 · 双指缩放</span></div>
   <footer>
-    <button id="theme" class="glass" title="切换主题" aria-label="切换主题"><i class="swatch"></i><span>玫瑰星尘</span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/></svg></button>
+    <div id="theme" class="glass" aria-label="当前主题"><i class="swatch"></i><span>玫瑰星尘</span></div>
     <nav id="dock" class="glass" aria-label="场景控制">
       <button id="tree" aria-pressed="true" title="聚合成树 (1)"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2 6.5 9h2L4 15h3l-4 4h18l-4-4h3l-4.5-6h2ZM12 19v3"/></svg><span>聚合成树</span></button>
       <button id="cloud" aria-pressed="false" title="星云散开 (2)"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M10 4Q10.9 12 18 13 10.9 14 10 22 9 14 2 13 9 12 10 4ZM18 1v6m-3-3h6m-2 12v4m-2-2h4"/></svg><span>星云散开</span></button>
@@ -163,7 +163,7 @@ input[type=checkbox]{width:19px;height:19px;cursor:pointer}
     </nav>
     <div class="side">
       <button id="hide" class="glass round" title="隐藏界面 (H)" aria-label="隐藏界面"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3l18 18M10 5.5q7-1 12 6.5l-3 4M6 7q-3 2-4 5 6 9 15 5m-8-7a3.5 3.5 0 0 0 5 5"/></svg></button>
-      <button id="options" class="glass round" title="画面设置" aria-label="画面设置"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h4m4 0h10"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="9" cy="18" r="2"/></svg></button>
+      
     </div>
   </footer>
 </div>
@@ -196,19 +196,8 @@ input[type=checkbox]{width:19px;height:19px;cursor:pointer}
   <p>拖动旋转，滚轮或双指缩放。点击画面绽放星光，点照片可放大。照片仅供本次展示，刷新后清空。</p>
   <p>手势识别需要允许使用摄像头并加载模型。画面在本机处理，切到后台将关闭摄像头。</p>
 </dialog>
-<dialog id="colors" aria-labelledby="paletteH">
-  <div class="panelHead"><h2 id="paletteH">星光主题</h2><button class="round x" aria-label="关闭"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></svg></button></div>
-</dialog>
-<dialog id="prefs" aria-labelledby="settingsH">
-  <div class="panelHead"><h2 id="settingsH">画面设置</h2><button class="round x" aria-label="关闭"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></svg></button></div>
-  <label class="row">粒子画质<select id="quality"><option value="auto">自动</option><option value="low">流畅</option><option value="high">精细</option></select></label>
-  <label class="row">自动旋转<input id="spin" type="checkbox" checked></label>
-  <label class="row">飘雪<input id="snow" type="checkbox" checked></label>
-  <label class="row">暂停动效<input id="paused" type="checkbox"></label>
-  <button class="wide" id="clean">隐藏操作界面</button>
-  <button class="wide" id="reset">恢复初始视角</button>
-  <button class="wide accent" id="shot"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2v14m-5-5 5 5 5-5M3 16v3q0 2 2 2h14q2 0 2-2v-3"/></svg>保存画面 PNG</button>
-</dialog>
+
+
 <dialog id="greeting" aria-labelledby="cardH">
   <div class="panelHead"><h2 id="cardH">制作圣诞贺卡</h2><button class="round x" aria-label="关闭"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></svg></button></div>
   <label class="row">收件人<input type="text" id="to" maxlength="32" placeholder="写下一个名字"></label>
@@ -503,13 +492,10 @@ const cameraButton=$('cameraButton'),cameraCard=$('cameraCard'),gestureStatus=$(
 const photoInput=$('photoInput'),viewer=$('viewer');
 const urlParameters=new URLSearchParams(location.search);
 const themes={
-  pink:{name:'玫瑰星尘',deep:'#0a0712',sky:'#371329',haze:'#922f60',accent:'#ffbad1',colors:['#d42e72','#ff66aa','#ffadc4','#ffe6d0','#ffc475','#f172aa']},
-  gold:{name:'香槟流金',deep:'#0e090d',sky:'#321d18',haze:'#a25728',accent:'#ffdc97',colors:['#cf692d','#ffa339','#ffcf74','#fff5d1','#ffe194','#f2a04d']},
-  ice:{name:'极光雪夜',deep:'#040917',sky:'#0d263d',haze:'#165f81',accent:'#a7f2fd',colors:['#427fff','#40dbf0','#a4d9ff','#f9faff','#c1a3ff','#4eb8ff']}
+  pink:{name:'玫瑰星尘',deep:'#0a0712',sky:'#371329',haze:'#922f60',accent:'#ffbad1',colors:['#d42e72','#ff66aa','#ffadc4','#ffe6d0','#ffc475','#f172aa']}
 };
-const requestedTheme=urlParameters.get('theme')?.toLowerCase();
 const requestedMode=urlParameters.get('mode')?.toLowerCase();
-const initialTheme=Object.hasOwn(themes,requestedTheme)?requestedTheme:'pink';
+const initialTheme='pink';
 const state={
   mode:['scatter','focus'].includes(requestedMode)?'SCATTER':'TREE',
   theme:themes[initialTheme],themeName:initialTheme,
@@ -586,36 +572,21 @@ function setTheme(name){
   document.documentElement.style.setProperty('--rose',theme.accent);
   document.documentElement.style.setProperty('--sw',theme.haze);
   $('theme').querySelector('span').textContent=theme.name;
-  for(const e of $('colors').querySelectorAll('[data-theme]'))e.setAttribute('aria-pressed',String(e.dataset.theme===name));
   if(changed)renderer.resize();
 }
 function toggleLights(){state.ornamentsVisible=!state.ornamentsVisible;sync()}
 function reset(){state.rotation=state.speed=0;state.pitch=.14;state.targetZoom=1;renderer.wake()}
 function toggleUI(){ $('ui').hidden=!$('ui').hidden;$('restore').hidden=!$('ui').hidden }
-for(const [name,theme] of Object.entries(themes)){
-  const button=document.createElement('button');button.className='wide';button.dataset.theme=name;
-  const swatch=document.createElement('i');swatch.className='swatch';
-  swatch.style.setProperty('--rose',theme.accent);swatch.style.setProperty('--sw',theme.haze);
-  button.append(swatch,theme.name);$('colors').append(button);
-  button.onclick=()=>{setTheme(name);$('colors').close()};
-}
-for(const [button,panel] of [['help','guide'],['options','prefs'],['theme','colors']])$(button).onclick=()=>$(panel).showModal();
+$('help').onclick=()=>$('guide').showModal();
 for(const button of document.querySelectorAll('.x'))button.onclick=()=>button.closest('dialog').close();
 for(const dialog of document.querySelectorAll('dialog'))dialog.onclick=e=>{
   if(e.target!==dialog)return;
   const b=dialog.getBoundingClientRect();
   if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)dialog.close();
 };
-for(const id of ['paused','snow','spin']){
-  $(id).checked=state[id];
-  $(id).onchange=()=>{state[id]=$(id).checked;renderer.wake()};
-}
-$('quality').onchange=()=>{state.quality=$('quality').value;renderer.resize()};
-$('reset').onclick=()=>{reset();$('prefs').close()};
 $('tree').onclick=()=>setMode('TREE');$('cloud').onclick=()=>setMode('SCATTER');
 $('ornamentButton').onclick=toggleLights;
 $('hide').onclick=$('restore').onclick=toggleUI;
-$('clean').onclick=()=>{$('prefs').close();toggleUI()};
 $('fs').hidden=!document.fullscreenEnabled;
 $('fs').onclick=async()=>{
   try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}
@@ -776,7 +747,6 @@ function saveImage(){
     a.download='Christmas-Nebula.png';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),15000);
   },'image/png');
 }
-$('shot').onclick=()=>{$('prefs').close();saveImage()};
 $('save').onclick=()=>{applyCard();$('greeting').close();saveImage()};
 
 // The hosted project uses same-origin MediaPipe. The portable export pins the same version.
