@@ -346,28 +346,97 @@ function projectSpiral(progress, metrics, rotation) {
 }
 
 function drawTreeBranches(metrics, scale) {
+  // Sculpted, overlapping boughs: a readable fir silhouette instead of flat guide-lines.
   ctx.save();
-  ctx.globalCompositeOperation = "screen";
+  ctx.lineJoin = "round";
   ctx.lineCap = "round";
-  for (let tier = 0; tier < 6; tier += 1) {
-    const progress = (tier + 1) / 6;
-    const y = metrics.cy - metrics.treeHeight * 0.5 + metrics.treeHeight * progress * 0.94;
-    const halfWidth = metrics.radius * (0.16 + progress * 0.84);
-    const droop = metrics.treeHeight * (0.035 + progress * 0.025);
-    ctx.beginPath();
-    ctx.moveTo(metrics.cx, y - droop * 0.38);
-    ctx.quadraticCurveTo(metrics.cx - halfWidth * 0.48, y - droop * 0.05, metrics.cx - halfWidth, y + droop);
-    ctx.moveTo(metrics.cx, y - droop * 0.38);
-    ctx.quadraticCurveTo(metrics.cx + halfWidth * 0.48, y - droop * 0.05, metrics.cx + halfWidth, y + droop);
-    ctx.strokeStyle = tier % 2 ? "rgba(255,112,174,.24)" : "rgba(255,174,210,.30)";
-    ctx.lineWidth = Math.max(1, (2.2 - tier * 0.12) * scale);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.ellipse(metrics.cx, y + droop * 0.35, halfWidth * 0.92, Math.max(1.5, droop * 0.22), 0, 0, TAU);
-    ctx.strokeStyle = "rgba(255,151,195,.09)";
-    ctx.lineWidth = Math.max(1, 1.2 * scale);
-    ctx.stroke();
+  const palette = [
+    ["#ffe4ef", "#f18bb8", "#a94378"],
+    ["#ffd7e8", "#e978aa", "#87345f"],
+    ["#fff0f6", "#ee9abd", "#9c4773"],
+  ];
+  const tiers = 6;
+  const branchCount = 13;
+  for (let tier = 0; tier < tiers; tier += 1) {
+    const p = (tier + 1) / tiers;
+    const centerY = metrics.cy - metrics.treeHeight * 0.5 + metrics.treeHeight * (0.13 + p * 0.79);
+    const width = metrics.radius * (0.12 + p * 0.83);
+    const drop = (10 + p * 26) * scale;
+    const depthOffset = tier % 2 ? 0.12 : 0;
+    // Rear boughs first, front boughs last. Their projected widths create a rounded crown.
+    for (let pass = 0; pass < 2; pass += 1) {
+      for (let j = 0; j < branchCount; j += 1) {
+        const angle = (j / branchCount) * TAU + (tier % 2) * 0.17 + depthOffset;
+        const facing = Math.cos(angle);
+        const side = Math.sin(angle);
+        if ((pass === 0 && facing > 0.08) || (pass === 1 && facing <= 0.08)) continue;
+        const perspective = 0.78 + (facing + 1) * 0.14;
+        const reach = width * (0.72 + 0.28 * perspective);
+        const x0 = metrics.cx + side * width * 0.035;
+        const x1 = metrics.cx + side * reach;
+        const y0 = centerY - drop * 0.30;
+        const y1 = centerY + drop * (0.36 + (1 - Math.abs(side)) * 0.2);
+        const tipX = x1 + side * 7 * scale;
+        const tipY = y1 + drop * 0.15;
+        const thick = (3.5 + p * 8.5) * scale * perspective;
+        const colors = palette[(tier + j) % palette.length];
+        const grad = ctx.createLinearGradient(x0, y0 - thick, x1, y1 + thick);
+        grad.addColorStop(0, colors[0]);
+        grad.addColorStop(0.48, colors[1]);
+        grad.addColorStop(1, colors[2]);
+        ctx.globalAlpha = pass === 0 ? 0.50 : 0.88;
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(x0, y0);
+        ctx.quadraticCurveTo(
+          metrics.cx + side * reach * 0.42,
+          y0 + drop * 0.10,
+          x1 - side * thick * 0.35,
+          y1 - thick * 0.18,
+        );
+        ctx.quadraticCurveTo(tipX, tipY, x1 - side * thick * 1.45, y1 + thick * 0.62);
+        ctx.quadraticCurveTo(
+          metrics.cx + side * reach * 0.50,
+          y0 + drop * 0.62,
+          x0,
+          y0 + thick * 0.30,
+        );
+        ctx.closePath();
+        ctx.fill();
+        if (pass === 1) {
+          ctx.globalAlpha = 0.36;
+          ctx.strokeStyle = "#fff3f8";
+          ctx.lineWidth = Math.max(0.7, 1.1 * scale);
+          ctx.beginPath();
+          ctx.moveTo(x0, y0 - thick * 0.08);
+          ctx.quadraticCurveTo(metrics.cx + side * reach * 0.46, y0 + drop * 0.03, x1 - side * thick, y1 - thick * 0.12);
+          ctx.stroke();
+          // Fine needle highlights make each bough read as foliage, not a flat ribbon.
+          ctx.globalAlpha = 0.32;
+          ctx.strokeStyle = colors[0];
+          ctx.lineWidth = Math.max(0.55, 0.85 * scale);
+          for (let needle = 1; needle <= 3; needle += 1) {
+            const t = needle / 4;
+            const nx = x0 + (x1 - x0) * t;
+            const ny = y0 + (y1 - y0) * t;
+            const spread = thick * (0.45 + t * 0.45);
+            ctx.beginPath();
+            ctx.moveTo(nx, ny);
+            ctx.lineTo(nx + side * spread * 0.55 - Math.sign(side || 1) * spread * 0.42, ny + spread * 0.55);
+            ctx.stroke();
+          }
+        }
+      }
+    }
   }
+  // Soft, narrow inner core keeps the tree visually connected.
+  const core = ctx.createLinearGradient(metrics.cx - 18 * scale, 0, metrics.cx + 18 * scale, 0);
+  core.addColorStop(0, "rgba(111,39,75,.12)");
+  core.addColorStop(0.5, "rgba(255,222,237,.34)");
+  core.addColorStop(1, "rgba(111,39,75,.12)");
+  ctx.globalAlpha = 0.9;
+  ctx.fillStyle = core;
+  ctx.fillRect(metrics.cx - 8 * scale, metrics.cy - metrics.treeHeight * 0.43, 16 * scale, metrics.treeHeight * 0.88);
   ctx.restore();
 }
 
