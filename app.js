@@ -76,7 +76,7 @@ const state = {
 
 const TAU = Math.PI * 2;
 const random = mulberry32(20261225);
-const snow = Array.from({ length: 180 }, () => ({
+const snow = Array.from({ length: 240 }, () => ({
   x: random(),
   y: random(),
   radius: 0.8 + random() * 1.8,
@@ -85,7 +85,7 @@ const snow = Array.from({ length: 180 }, () => ({
   phase: random() * TAU,
 }));
 
-const stars = Array.from({ length: 420 }, () => ({
+const stars = Array.from({ length: 620 }, () => ({
   x: random(),
   y: random(),
   radius: 0.4 + random() * 1.2,
@@ -93,7 +93,7 @@ const stars = Array.from({ length: 420 }, () => ({
   phase: random() * TAU,
 }));
 
-const PARTICLE_BUDGET = isSmallOrLowPowerDevice ? 3200 : 5600;
+const PARTICLE_BUDGET = isSmallOrLowPowerDevice ? 3920 : 6650;
 const particles = Array.from({ length: PARTICLE_BUDGET }, () => {
   const layerPosition = random();
   const kindRoll = random();
@@ -200,7 +200,7 @@ function drawStaticBackground() {
   nebula.addColorStop(1, "rgba(90,20,55,0)");
   backgroundContext.fillStyle = nebula;
   backgroundContext.fillRect(0, 0, innerWidth, innerHeight);
-  backgroundContext.globalAlpha = 0.11;
+  backgroundContext.globalAlpha = 0.16;
   const nebulaEdge = backgroundContext.createRadialGradient(
     innerWidth * 0.73,
     innerHeight * 0.36,
@@ -311,7 +311,7 @@ function project(h, angle, k, metrics, rotation) {
   const tierLocal = treeDepth * tierCount - tierIndex;
   const tierGap = tierLocal < 0.045 ? 0.78 : 1;
   const branchProfile = 0.58 + 0.42 * Math.pow(tierLocal, 0.72);
-  const branchRadius = (0.012 + treeDepth * 0.988) * branchProfile * tierGap;
+  const branchRadius = (0.016 + treeDepth * 0.984) * branchProfile * tierGap;
   const radius = metrics.radius * branchRadius * k;
   const theta = angle + rotation;
   const z = Math.sin(theta) * radius;
@@ -324,7 +324,7 @@ function project(h, angle, k, metrics, rotation) {
 }
 
 function projectSpiral(progress, metrics, rotation) {
-  const radius = metrics.radius * progress * 0.96;
+  const radius = metrics.radius * progress * 0.985;
   const theta = progress * TAU * 3.75 + rotation;
   const z = Math.sin(theta) * radius;
   const perspective = metrics.focal / (metrics.cameraDistance + z);
