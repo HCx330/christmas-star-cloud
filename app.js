@@ -6,6 +6,13 @@ const handCtx = handCanvas.getContext("2d");
 let renderDpr = 1;
 let backgroundCanvas;
 let lastFrameTime = 0;
+let animationFrameId = 0;
+const isSmallOrLowPowerDevice =
+  window.matchMedia("(max-width: 760px)").matches ||
+  (navigator.hardwareConcurrency > 0 && navigator.hardwareConcurrency <= 4) ||
+  (navigator.deviceMemory > 0 && navigator.deviceMemory <= 4);
+const TARGET_FRAME_INTERVAL = isSmallOrLowPowerDevice ? 1000 / 30 : 1000 / 40;
+let pageIsVisible = !document.hidden;
 let sampleFrameCount = 0;
 let sampleFrameTotal = 0;
 let adaptiveQuality = 1;
@@ -86,7 +93,8 @@ const stars = Array.from({ length: 420 }, () => ({
   phase: random() * TAU,
 }));
 
-const particles = Array.from({ length: 9800 }, () => {
+const PARTICLE_BUDGET = isSmallOrLowPowerDevice ? 3200 : 5600;
+const particles = Array.from({ length: PARTICLE_BUDGET }, () => {
   const layerPosition = random();
   const kindRoll = random();
   return {
@@ -110,7 +118,7 @@ const particleLayers = {
 };
 const particleDrawOrder = Object.entries(particleLayers);
 
-const ornaments = Array.from({ length: 126 }, () => ({
+const ornaments = Array.from({ length: 96 }, () => ({
   h: Math.pow(random(), 1.12),
   angle: random() * TAU,
   k: 0.94 + random() * 0.13,
@@ -122,7 +130,7 @@ const ornaments = Array.from({ length: 126 }, () => ({
   shape: random() > 0.88 ? "hex" : "sphere",
 }));
 
-const spiralLights = Array.from({ length: 260 }, (_, index) => ({
+const spiralLights = Array.from({ length: 180 }, (_, index) => ({
   h: index / 259,
   angle: (index / 259) * TAU * 3.75,
   k: 0.91 + (index % 5) * 0.018,
@@ -494,6 +502,14 @@ function grabPhoto() {
 }
 
 function render(time) {
+  if (!pageIsVisible) {
+    animationFrameId = 0;
+    return;
+  }
+  if (lastFrameTime && time - lastFrameTime < TARGET_FRAME_INTERVAL - 1) {
+    animationFrameId = requestAnimationFrame(render);
+    return;
+  }
   const elapsed = time / 1000;
   const frameDelta = lastFrameTime
     ? Math.min(0.05, Math.max(0, time - lastFrameTime) / 1000)
@@ -503,9 +519,9 @@ function render(time) {
   sampleFrameCount += 1;
   if (sampleFrameCount >= 36) {
     const averageFrameTime = sampleFrameTotal / sampleFrameCount;
-    if (averageFrameTime > 18.5) {
+    if (averageFrameTime > TARGET_FRAME_INTERVAL * 1.12) {
       adaptiveQuality = Math.max(0.38, adaptiveQuality * 0.84);
-    } else if (averageFrameTime < 15.5) {
+    } else if (averageFrameTime < TARGET_FRAME_INTERVAL * 0.90) {
       adaptiveQuality = Math.min(1, adaptiveQuality + 0.06);
     }
     sampleFrameCount = 0;
@@ -601,8 +617,7 @@ function render(time) {
     ctx.globalAlpha = 1;
   }
 
-  const baseParticleCount = innerWidth <= 600 ? 4100 : innerWidth <= 1030 ? 6800 : particles.length;
-  const particleCount = Math.floor(baseParticleCount * adaptiveQuality);
+  const particleCount = Math.floor(particles.length * adaptiveQuality);
   const treeScale = state.mode === "TREE" ? scale : 1;
   ctx.globalCompositeOperation = "lighter";
   for (const [kind, layer] of particleDrawOrder) {
@@ -760,10 +775,28 @@ function render(time) {
     drawPhoto(state.focusedPhoto, innerWidth / 2, innerHeight / 2, Math.min(430, innerWidth * 0.72), Math.min(430, innerHeight * 0.72));
   }
 
-  requestAnimationFrame(render);
+  animationFrameId = requestAnimationFrame(render);
 }
 
-requestAnimationFrame(render);
+function startRenderLoop() {
+  if (!pageIsVisible || animationFrameId) return;
+  animationFrameId = requestAnimationFrame(render);
+}
+
+function handleVisibilityChange() {
+  pageIsVisible = !document.hidden;
+  if (!pageIsVisible) {
+    if (animationFrameId) cancelAnimationFrame(animationFrameId);
+    animationFrameId = 0;
+    lastFrameTime = 0;
+    return;
+  }
+  lastFrameTime = 0;
+  startRenderLoop();
+}
+
+document.addEventListener("visibilitychange", handleVisibilityChange);
+startRenderLoop();
 
 async function startCamera() {
   welcome.remove();
