@@ -33,16 +33,16 @@ const photoCount = document.querySelector("#photoCount");
 const urlParameters = new URLSearchParams(window.location.search);
 const themes = {
   pink: {
-    particleColors: ["#df286f", "#f44591", "#ff76af", "#ffacd0", "#ffe4ec", "#ffc27d"],
-    ornaments: ["#ffc2dc", "#f48fb8", "#e879a8", "#fff0f6", "#ffb3ce"],
-    glow: "#ffb5d2",
-    star: "#fff0f6",
-    starOutline: "#f4a8c3",
-    snow: "#f5d6e4",
-    background: ["#351523", "#1a0b12", "#08060b"],
-    accent: "#e995b5",
-    accent2: "#a95378",
-    accentGlow: "rgba(233,149,181,.42)",
+    particleColors: ["#e52b83", "#ff5ca8", "#ff91c1", "#ffc0d8", "#fff0f7", "#f7b2cf"],
+    ornaments: ["#ffd4e5", "#ff9fc5", "#f66ca8", "#fff1f7", "#ffc5dc"],
+    glow: "#ff9fc9",
+    star: "#fff2f8",
+    starOutline: "#f7a9cb",
+    snow: "#f8ddeb",
+    background: ["#40152d", "#210d1b", "#090710"],
+    accent: "#f09abb",
+    accent2: "#a94e78",
+    accentGlow: "rgba(240,154,187,.48)",
   },
 };
 const theme = themes.pink;
@@ -336,22 +336,40 @@ function projectSpiral(progress, metrics, rotation) {
 
 function drawLightRibbon(metrics, rotation, scale) {
   if (!state.ornamentsVisible) return;
+  const steps = 460;
+  const strands = [
+    { offset: 0, color: theme.particleColors[4], width: 1.65, alpha: 0.88, blur: 10 },
+    { offset: 0.055, color: theme.particleColors[3], width: 0.9, alpha: 0.48, blur: 5 },
+    { offset: -0.055, color: theme.particleColors[2], width: 0.72, alpha: 0.34, blur: 4 },
+  ];
   ctx.save();
   ctx.globalCompositeOperation = "lighter";
-  ctx.globalAlpha = 0.38;
-  ctx.strokeStyle = theme.particleColors[4];
-  ctx.lineWidth = Math.max(0.7, 1.35 * scale);
-  ctx.shadowColor = theme.glow;
-  ctx.shadowBlur = 7 * scale;
-  ctx.beginPath();
-  const steps = 430;
-  for (let i = 0; i <= steps; i += 1) {
-    const progress = i / steps;
-    const point = projectSpiral(progress, metrics, rotation);
-    if (i === 0) ctx.moveTo(point.x, point.y);
-    else ctx.lineTo(point.x, point.y);
+  for (let strand = 0; strand < strands.length; strand += 1) {
+    const style = strands[strand];
+    ctx.globalAlpha = style.alpha;
+    ctx.strokeStyle = style.color;
+    ctx.lineWidth = Math.max(0.55, style.width * scale);
+    ctx.shadowColor = theme.glow;
+    ctx.shadowBlur = style.blur * scale;
+    ctx.beginPath();
+    for (let i = 0; i <= steps; i += 1) {
+      const progress = i / steps;
+      const point = projectSpiral(progress, metrics, rotation + style.offset);
+      if (i === 0) ctx.moveTo(point.x, point.y);
+      else ctx.lineTo(point.x, point.y);
+      if (strand === 0 && i > 0 && i % 46 === 0) {
+        ctx.save();
+        ctx.globalAlpha = 0.72;
+        ctx.fillStyle = theme.star;
+        ctx.shadowBlur = 12 * scale;
+        ctx.beginPath();
+        ctx.arc(point.x, point.y, Math.max(0.8, 1.45 * scale), 0, TAU);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+    ctx.stroke();
   }
-  ctx.stroke();
   ctx.restore();
 }
 
