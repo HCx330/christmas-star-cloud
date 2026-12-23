@@ -101,12 +101,12 @@ const particles = Array.from({ length: PARTICLE_BUDGET }, () => {
     h: 1 - Math.pow(layerPosition, 0.61),
     angle: random() * TAU,
     k: 0.56 + Math.pow(random(), 0.42) * 0.44,
-    size: (0.0035 + Math.pow(random(), 3) * 0.013) * 570,
+    size: 0.75 + Math.pow(random(), 2.2) * 1.35,
     color: Math.floor(random() * theme.particleColors.length),
     shine: 0.45 + random() * 0.55,
     phase: random() * TAU,
     speed: 0.7 + random() * 2.1,
-    kind: kindRoll > 0.989 ? "glint" : kindRoll > 0.91 ? "bright" : "dust",
+    kind: kindRoll > 0.994 ? "glint" : kindRoll > 0.94 ? "bright" : "dust",
     scatterX: random(),
     scatterY: random(),
   };
@@ -309,7 +309,9 @@ function prepareProjection(item) {
   const tierLocal = depth * 6 - Math.floor(depth * 6);
   const tierGap = tierLocal < 0.045 ? 0.78 : 1;
   const branchProfile = 0.58 + 0.42 * Math.pow(tierLocal, 0.72);
-  item.radialFactor = (0.016 + depth * 0.984) * branchProfile * tierGap * item.k;
+  const tierIndex = Math.min(5, Math.floor(depth * 6));
+  const tierWidth = (tierIndex + 1) / 6;
+  item.radialFactor = (0.012 + tierWidth * branchProfile * tierGap) * item.k;
   item.verticalFactor = 0.5 - item.h;
   item.cosAngle = Math.cos(item.angle);
   item.sinAngle = Math.sin(item.angle);
@@ -341,6 +343,32 @@ function projectSpiral(progress, metrics, rotation) {
     x: metrics.cx + Math.cos(theta) * radius * perspective,
     y: metrics.cy + (progress - 0.5) * metrics.treeHeight * perspective,
   };
+}
+
+function drawTreeBranches(metrics, scale) {
+  ctx.save();
+  ctx.globalCompositeOperation = "screen";
+  ctx.lineCap = "round";
+  for (let tier = 0; tier < 6; tier += 1) {
+    const progress = (tier + 1) / 6;
+    const y = metrics.cy - metrics.treeHeight * 0.5 + metrics.treeHeight * progress * 0.94;
+    const halfWidth = metrics.radius * (0.16 + progress * 0.84);
+    const droop = metrics.treeHeight * (0.035 + progress * 0.025);
+    ctx.beginPath();
+    ctx.moveTo(metrics.cx, y - droop * 0.38);
+    ctx.quadraticCurveTo(metrics.cx - halfWidth * 0.48, y - droop * 0.05, metrics.cx - halfWidth, y + droop);
+    ctx.moveTo(metrics.cx, y - droop * 0.38);
+    ctx.quadraticCurveTo(metrics.cx + halfWidth * 0.48, y - droop * 0.05, metrics.cx + halfWidth, y + droop);
+    ctx.strokeStyle = tier % 2 ? "rgba(255,112,174,.24)" : "rgba(255,174,210,.30)";
+    ctx.lineWidth = Math.max(1, (2.2 - tier * 0.12) * scale);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(metrics.cx, y + droop * 0.35, halfWidth * 0.92, Math.max(1.5, droop * 0.22), 0, 0, TAU);
+    ctx.strokeStyle = "rgba(255,151,195,.09)";
+    ctx.lineWidth = Math.max(1, 1.2 * scale);
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 function drawLightRibbon(metrics, rotation, scale) {
@@ -584,6 +612,7 @@ function render(time) {
   const sinTreeRotation = Math.sin(treeRotation);
 
   if (state.mode === "TREE") {
+    drawTreeBranches(metrics, scale);
     const baseY = metrics.cy + metrics.treeHeight * 0.50;
     const trunkWidth = Math.max(12, 19 * scale);
     const trunkGradient = ctx.createLinearGradient(
@@ -656,13 +685,20 @@ function render(time) {
       const depth = 0.5 + 0.5 * Math.sin(particle.angle + treeRotation);
       const twinkle = 0.5 + 0.5 * Math.sin(particle.phase + particle.speed * elapsed);
       const visible = 0.22 + depth * 0.48;
-      const gain = kind === "glint" ? 0.8 : kind === "bright" ? 0.55 : 0.26;
-      const alpha = visible * particle.shine * (0.62 + twinkle * 0.38) * gain;
-      const sizeGain = kind === "glint" ? 3.2 : kind === "bright" ? 1.8 : 1;
-      const size = Math.max(1.2, particle.size * sizeGain * point.perspective * treeScale);
-      const sprite = kind === "glint" ? glintSprites[particle.color] : particleSprites[particle.color];
-      ctx.globalAlpha = alpha;
-      ctx.drawImage(sprite, point.x - size / 2, point.y - size / 2, size, size);
+      const gain = kind === "glint" ? 0.95 : kind === "bright" ? 0.72 : 0.42;
+      const alpha = visible * particle.shine * (0.68 + twinkle * 0.32) * gain;
+      if (kind === "dust") {
+        const radius = Math.max(0.65, particle.size * point.perspective * treeScale * 0.78);
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = theme.particleColors[particle.color];
+        ctx.fillRect(point.x - radius * 0.5, point.y - radius * 0.5, radius, radius);
+      } else {
+        const sizeGain = kind === "glint" ? 2.5 : 1.25;
+        const size = Math.max(1.4, particle.size * sizeGain * point.perspective * treeScale);
+        const sprite = kind === "glint" ? glintSprites[particle.color] : particleSprites[particle.color];
+        ctx.globalAlpha = alpha;
+        ctx.drawImage(sprite, point.x - size / 2, point.y - size / 2, size, size);
+      }
     }
   }
   ctx.globalAlpha = 1;
