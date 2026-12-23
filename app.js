@@ -20,17 +20,13 @@ const photoCount = document.querySelector("#photoCount");
 const urlParameters = new URLSearchParams(window.location.search);
 const themes = {
   pink: {
-    hue: 337,
-    hueOffsets: [-15, -7, 0, 7, 13, 19],
+    particleColors: ["#df286f", "#f44591", "#ff76af", "#ffacd0", "#ffe4ec", "#ffc27d"],
     ornaments: ["#ffc2dc", "#f48fb8", "#e879a8", "#fff0f6", "#ffb3ce"],
     glow: "#ffb5d2",
     star: "#fff0f6",
     starOutline: "#f4a8c3",
     snow: "#f5d6e4",
     background: ["#351523", "#1a0b12", "#08060b"],
-    particleSatNear: 68,
-    particleLightNear: 28,
-    particleLightFar: 68,
     accent: "#e995b5",
     accent2: "#a95378",
     accentGlow: "rgba(233,149,181,.42)",
@@ -76,7 +72,7 @@ const snow = Array.from({ length: 180 }, () => ({
   phase: random() * TAU,
 }));
 
-const stars = Array.from({ length: 170 }, () => ({
+const stars = Array.from({ length: 420 }, () => ({
   x: random(),
   y: random(),
   radius: 0.4 + random() * 1.2,
@@ -84,15 +80,29 @@ const stars = Array.from({ length: 170 }, () => ({
   phase: random() * TAU,
 }));
 
-const particles = Array.from({ length: 2800 }, () => ({
-  h: 0.02 + random() * 0.94,
-  angle: random() * TAU,
-  k: 0.76 + random() * 0.25,
-  size: 0.8 + random() * 2,
-  hueIndex: Math.floor(random() * theme.hueOffsets.length),
-  scatterX: random(),
-  scatterY: random(),
-}));
+const particles = Array.from({ length: 9800 }, () => {
+  const layerPosition = random();
+  const kindRoll = random();
+  return {
+    h: 1 - Math.pow(layerPosition, 0.61),
+    angle: random() * TAU,
+    k: 0.56 + Math.pow(random(), 0.42) * 0.44,
+    size: (0.0035 + Math.pow(random(), 3) * 0.013) * 570,
+    color: Math.floor(random() * theme.particleColors.length),
+    shine: 0.45 + random() * 0.55,
+    phase: random() * TAU,
+    speed: 0.7 + random() * 2.1,
+    kind: kindRoll > 0.989 ? "glint" : kindRoll > 0.91 ? "bright" : "dust",
+    scatterX: random(),
+    scatterY: random(),
+  };
+});
+const particleLayers = {
+  dust: particles.filter((particle) => particle.kind === "dust"),
+  bright: particles.filter((particle) => particle.kind === "bright"),
+  glint: particles.filter((particle) => particle.kind === "glint"),
+};
+const particleDrawOrder = Object.entries(particleLayers);
 
 const ornaments = Array.from({ length: 126 }, () => ({
   h: Math.pow(random(), 1.12),
@@ -106,14 +116,12 @@ const ornaments = Array.from({ length: 126 }, () => ({
   shape: random() > 0.88 ? "hex" : "sphere",
 }));
 
-const spiralLights = Array.from({ length: 180 }, (_, index) => ({
-  h: index / 179,
-  angle: (index / 179) * TAU * 3.75,
+const spiralLights = Array.from({ length: 260 }, (_, index) => ({
+  h: index / 259,
+  angle: (index / 259) * TAU * 3.75,
   k: 0.91 + (index % 5) * 0.018,
   phase: random() * TAU,
 }));
-
-const particleBuckets = Array.from({ length: theme.hueOffsets.length * 8 }, () => []);
 
 function mulberry32(seed) {
   return function () {
@@ -136,19 +144,56 @@ function resize() {
   handCanvas.height = handCanvas.clientHeight;
 }
 
+function createParticleSprite(color, glint = false) {
+  const sprite = document.createElement("canvas");
+  sprite.width = glint ? 96 : 48;
+  sprite.height = sprite.width;
+  const spriteContext = sprite.getContext("2d");
+  const center = sprite.width / 2;
+  const radius = center;
+  const glow = spriteContext.createRadialGradient(center, center, 0, center, center, radius);
+  glow.addColorStop(0, "#fffdfd");
+  glow.addColorStop(0.12, `${color}ff`);
+  glow.addColorStop(glint ? 0.2 : 0.32, `${color}c8`);
+  glow.addColorStop(glint ? 0.48 : 0.62, `${color}54`);
+  glow.addColorStop(1, `${color}00`);
+  spriteContext.fillStyle = glow;
+  spriteContext.fillRect(0, 0, sprite.width, sprite.height);
+
+  if (glint) {
+    spriteContext.globalCompositeOperation = "lighter";
+    for (let ray = 0; ray < 4; ray += 1) {
+      spriteContext.save();
+      spriteContext.translate(center, center);
+      spriteContext.rotate(ray * Math.PI / 2);
+      const beam = spriteContext.createLinearGradient(0, -radius, 0, radius);
+      beam.addColorStop(0, `${color}00`);
+      beam.addColorStop(0.48, `${color}00`);
+      beam.addColorStop(0.5, "#fffdfd");
+      beam.addColorStop(0.52, `${color}00`);
+      beam.addColorStop(1, `${color}00`);
+      spriteContext.fillStyle = beam;
+      spriteContext.fillRect(-1.3, -radius, 2.6, radius * 2);
+      spriteContext.restore();
+    }
+  }
+  return sprite;
+}
+
+const particleSprites = theme.particleColors.map((color) => createParticleSprite(color));
+const glintSprites = theme.particleColors.map((color) => createParticleSprite(color, true));
+
 window.addEventListener("resize", resize);
 resize();
 
-function hsl(h, s, l) {
-  return `hsl(${h} ${s}% ${l}%)`;
-}
-
 function project(h, angle, k, metrics, rotation) {
   const tierCount = 6;
-  const tierIndex = Math.min(tierCount - 1, Math.floor(h * tierCount));
-  const tierLocal = (h - tierIndex / tierCount) * tierCount;
-  const tierGap = tierLocal < 0.07 ? 0.84 : 1;
-  const branchRadius = (1 - h) * (0.76 + 0.24 * Math.sin(tierLocal * Math.PI / 2)) * tierGap;
+  const treeDepth = Math.min(0.999999, Math.max(0, 1 - h));
+  const tierIndex = Math.min(tierCount - 1, Math.floor(treeDepth * tierCount));
+  const tierLocal = treeDepth * tierCount - tierIndex;
+  const tierGap = tierLocal < 0.045 ? 0.78 : 1;
+  const branchProfile = 0.58 + 0.42 * Math.pow(tierLocal, 0.72);
+  const branchRadius = (0.012 + treeDepth * 0.988) * branchProfile * tierGap;
   const radius = metrics.radius * branchRadius * k;
   const theta = angle + rotation;
   const z = Math.sin(theta) * radius;
@@ -158,6 +203,38 @@ function project(h, angle, k, metrics, rotation) {
     y: metrics.cy + (0.5 - h) * metrics.treeHeight * perspective,
     perspective,
   };
+}
+
+function projectSpiral(progress, metrics, rotation) {
+  const radius = metrics.radius * progress * 0.96;
+  const theta = progress * TAU * 3.75 + rotation;
+  const z = Math.sin(theta) * radius;
+  const perspective = metrics.focal / (metrics.cameraDistance + z);
+  return {
+    x: metrics.cx + Math.cos(theta) * radius * perspective,
+    y: metrics.cy + (progress - 0.5) * metrics.treeHeight * perspective,
+  };
+}
+
+function drawLightRibbon(metrics, rotation, scale) {
+  if (!state.ornamentsVisible) return;
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  ctx.globalAlpha = 0.38;
+  ctx.strokeStyle = theme.particleColors[4];
+  ctx.lineWidth = Math.max(0.7, 1.35 * scale);
+  ctx.shadowColor = theme.glow;
+  ctx.shadowBlur = 7 * scale;
+  ctx.beginPath();
+  const steps = 430;
+  for (let i = 0; i <= steps; i += 1) {
+    const progress = i / steps;
+    const point = projectSpiral(progress, metrics, rotation);
+    if (i === 0) ctx.moveTo(point.x, point.y);
+    else ctx.lineTo(point.x, point.y);
+  }
+  ctx.stroke();
+  ctx.restore();
 }
 
 function drawStar(cx, cy, outer, inner, angle) {
@@ -324,6 +401,37 @@ function render(time) {
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, innerWidth, innerHeight);
 
+  ctx.save();
+  ctx.globalCompositeOperation = "screen";
+  ctx.globalAlpha = 0.18;
+  const nebula = ctx.createRadialGradient(
+    innerWidth * 0.52,
+    innerHeight * 0.48,
+    0,
+    innerWidth * 0.52,
+    innerHeight * 0.48,
+    Math.min(innerWidth, innerHeight) * 0.58,
+  );
+  nebula.addColorStop(0, "#a82b60");
+  nebula.addColorStop(0.42, "#6b1c48");
+  nebula.addColorStop(1, "rgba(90,20,55,0)");
+  ctx.fillStyle = nebula;
+  ctx.fillRect(0, 0, innerWidth, innerHeight);
+  ctx.globalAlpha = 0.11;
+  const nebulaEdge = ctx.createRadialGradient(
+    innerWidth * 0.73,
+    innerHeight * 0.36,
+    0,
+    innerWidth * 0.73,
+    innerHeight * 0.36,
+    Math.min(innerWidth, innerHeight) * 0.44,
+  );
+  nebulaEdge.addColorStop(0, "#e65087");
+  nebulaEdge.addColorStop(1, "rgba(90,20,55,0)");
+  ctx.fillStyle = nebulaEdge;
+  ctx.fillRect(0, 0, innerWidth, innerHeight);
+  ctx.restore();
+
   for (const star of stars) {
     const pulse = 0.75 + 0.25 * Math.sin(elapsed * 0.8 + star.phase);
     ctx.globalAlpha = star.alpha * pulse;
@@ -408,51 +516,40 @@ function render(time) {
     ctx.globalAlpha = 1;
   }
 
-  for (const bucket of particleBuckets) bucket.length = 0;
-
-  for (let i = 0; i < particles.length; i += 1) {
-    const particle = particles[i];
-    let point;
-    if (state.mode === "TREE") {
-      point = project(particle.h, particle.angle, particle.k, metrics, treeRotation);
-    } else {
-      point = {
-        x: 150 + particle.scatterX * Math.max(0, innerWidth - 300) + Math.cos(elapsed * 0.35 + i) * 8,
-        y: 90 + particle.scatterY * Math.max(0, innerHeight - 180) + Math.sin(elapsed * 0.5 + i) * 12,
-        perspective: 1,
-      };
+  const particleCount = innerWidth <= 600 ? 4100 : innerWidth <= 1030 ? 6800 : particles.length;
+  const treeScale = state.mode === "TREE" ? scale : 1;
+  ctx.globalCompositeOperation = "lighter";
+  for (const [kind, layer] of particleDrawOrder) {
+    const limit = Math.ceil(particleCount * layer.length / particles.length);
+    for (let i = 0; i < limit; i += 1) {
+      const particle = layer[i];
+      let point;
+      if (state.mode === "TREE") {
+        point = project(particle.h, particle.angle, particle.k, metrics, treeRotation);
+      } else {
+        point = {
+          x: 150 + particle.scatterX * Math.max(0, innerWidth - 300) + Math.cos(elapsed * 0.35 + i) * 8,
+          y: 90 + particle.scatterY * Math.max(0, innerHeight - 180) + Math.sin(elapsed * 0.5 + i) * 12,
+          perspective: 1,
+        };
+      }
+      if (point.x < -24 || point.x >= innerWidth + 24 || point.y < -24 || point.y >= innerHeight + 24) continue;
+      const depth = 0.5 + 0.5 * Math.sin(particle.angle + treeRotation);
+      const twinkle = 0.5 + 0.5 * Math.sin(particle.phase + particle.speed * elapsed);
+      const visible = 0.22 + depth * 0.48;
+      const gain = kind === "glint" ? 0.8 : kind === "bright" ? 0.55 : 0.26;
+      const alpha = visible * particle.shine * (0.62 + twinkle * 0.38) * gain;
+      const sizeGain = kind === "glint" ? 3.2 : kind === "bright" ? 1.8 : 1;
+      const size = Math.max(1.2, particle.size * sizeGain * point.perspective * treeScale);
+      const sprite = kind === "glint" ? glintSprites[particle.color] : particleSprites[particle.color];
+      ctx.globalAlpha = alpha;
+      ctx.drawImage(sprite, point.x - size / 2, point.y - size / 2, size, size);
     }
-    if (point.x < 0 || point.x >= innerWidth || point.y < 0 || point.y >= innerHeight) continue;
-    const depth = 0.5 + 0.5 * Math.sin(particle.angle + treeRotation);
-    const depthBin = Math.min(7, Math.floor(depth * 8));
-    const bucket = particleBuckets[particle.hueIndex * 8 + depthBin];
-    bucket.push(
-      point.x,
-      point.y,
-      Math.max(0.7, particle.size * point.perspective * scale),
-    );
-  }
-
-  for (let bucketIndex = 0; bucketIndex < particleBuckets.length; bucketIndex += 1) {
-    const bucket = particleBuckets[bucketIndex];
-    if (bucket.length === 0) continue;
-    const hueIndex = Math.floor(bucketIndex / 8);
-    const depthBin = bucketIndex % 8;
-    const depth = (depthBin + 0.5) / 8;
-    ctx.globalAlpha = 0.28 + depth * 0.48;
-    const hue = (theme.hue + theme.hueOffsets[hueIndex] + 360) % 360;
-    const light =
-      theme.particleLightNear +
-      depth * (theme.particleLightFar - theme.particleLightNear);
-    ctx.fillStyle = hsl(hue, theme.particleSatNear, light);
-    ctx.beginPath();
-    for (let i = 0; i < bucket.length; i += 3) {
-      ctx.moveTo(bucket[i] + bucket[i + 2], bucket[i + 1]);
-      ctx.arc(bucket[i], bucket[i + 1], bucket[i + 2], 0, TAU);
-    }
-    ctx.fill();
   }
   ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = "source-over";
+
+  if (state.mode === "TREE") drawLightRibbon(metrics, treeRotation, scale);
 
   if (state.ornamentsVisible) {
     ornaments.forEach((ornament) => {
