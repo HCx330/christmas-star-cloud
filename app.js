@@ -28,6 +28,12 @@ const themes = {
     starOutline: "#f4a8c3",
     snow: "#f5d6e4",
     background: ["#351523", "#1a0b12", "#08060b"],
+    particleSatNear: 68,
+    particleLightNear: 28,
+    particleLightFar: 68,
+    accent: "#e995b5",
+    accent2: "#a95378",
+    accentGlow: "rgba(233,149,181,.42)",
   },
   gold: {
     hue: 42,
@@ -38,6 +44,12 @@ const themes = {
     starOutline: "#e5bd69",
     snow: "#f7e6c8",
     background: ["#3b2814", "#1c130c", "#090705"],
+    particleSatNear: 72,
+    particleLightNear: 60,
+    particleLightFar: 88,
+    accent: "#f2c46f",
+    accent2: "#b58a3d",
+    accentGlow: "rgba(242,196,111,.38)",
   },
   ice: {
     hue: 190,
@@ -48,11 +60,21 @@ const themes = {
     starOutline: "#9bd7ed",
     snow: "#d8f0fa",
     background: ["#142b3a", "#0b1822", "#060a10"],
+    particleSatNear: 64,
+    particleLightNear: 46,
+    particleLightFar: 82,
+    accent: "#a8dff4",
+    accent2: "#5d98b2",
+    accentGlow: "rgba(168,223,244,.36)",
   },
 };
 const requestedTheme = urlParameters.get("theme")?.toLowerCase();
 const themeName = themes[requestedTheme] ? requestedTheme : "pink";
 const theme = themes[themeName];
+document.documentElement.style.setProperty("--accent", theme.accent);
+document.documentElement.style.setProperty("--accent-2", theme.accent2);
+document.documentElement.style.setProperty("--glow", theme.accentGlow);
+document.documentElement.style.setProperty("--accent-border", `${theme.accent}40`);
 const modeNames = { tree: "TREE", scatter: "SCATTER", focus: "FOCUS" };
 const initialMode = modeNames[urlParameters.get("mode")?.toLowerCase()] || "TREE";
 const recipient = (urlParameters.get("to") || "").trim().slice(0, 32);
@@ -97,43 +119,35 @@ const stars = Array.from({ length: 170 }, () => ({
 }));
 
 const particles = Array.from({ length: 2800 }, () => ({
-  h: Math.pow(random(), 0.82),
+  h: 0.02 + random() * 0.94,
   angle: random() * TAU,
-  k: 0.72 + random() * 0.30,
+  k: 0.76 + random() * 0.25,
   size: 0.8 + random() * 2,
   hueIndex: Math.floor(random() * theme.hueOffsets.length),
   scatterX: random(),
   scatterY: random(),
 }));
 
-const ornaments = Array.from({ length: 110 }, () => ({
-  h: Math.pow(random(), 0.82),
+const ornaments = Array.from({ length: 126 }, () => ({
+  h: Math.pow(random(), 1.12),
   angle: random() * TAU,
   k: 0.94 + random() * 0.13,
-  size: 5 + random() * 6,
+  size: 3.8 + random() * 5.2,
   phase: random() * TAU,
   color: theme.ornaments[Math.floor(random() * theme.ornaments.length)],
   scatterX: random(),
   scatterY: random(),
+  shape: random() > 0.88 ? "hex" : "sphere",
+}));
+
+const spiralLights = Array.from({ length: 180 }, (_, index) => ({
+  h: index / 179,
+  angle: (index / 179) * TAU * 3.75,
+  k: 0.91 + (index % 5) * 0.018,
+  phase: random() * TAU,
 }));
 
 const particleBuckets = Array.from({ length: theme.hueOffsets.length * 8 }, () => []);
-
-function createGlowSprite(color) {
-  const glowCanvas = document.createElement("canvas");
-  glowCanvas.width = 160;
-  glowCanvas.height = 160;
-  const glowContext = glowCanvas.getContext("2d");
-  const gradient = glowContext.createRadialGradient(80, 80, 1, 80, 80, 78);
-  gradient.addColorStop(0, `${color}aa`);
-  gradient.addColorStop(0.22, `${color}66`);
-  gradient.addColorStop(1, `${color}00`);
-  glowContext.fillStyle = gradient;
-  glowContext.fillRect(0, 0, 160, 160);
-  return glowCanvas;
-}
-
-const starGlowSprite = createGlowSprite(theme.glow);
 
 function mulberry32(seed) {
   return function () {
@@ -164,7 +178,12 @@ function hsl(h, s, l) {
 }
 
 function project(h, angle, k, metrics, rotation) {
-  const radius = metrics.radius * (1 - h) * k;
+  const tierCount = 6;
+  const tierIndex = Math.min(tierCount - 1, Math.floor(h * tierCount));
+  const tierLocal = (h - tierIndex / tierCount) * tierCount;
+  const tierGap = tierLocal < 0.07 ? 0.84 : 1;
+  const branchRadius = (1 - h) * (0.76 + 0.24 * Math.sin(tierLocal * Math.PI / 2)) * tierGap;
+  const radius = metrics.radius * branchRadius * k;
   const theta = angle + rotation;
   const z = Math.sin(theta) * radius;
   const perspective = metrics.focal / (metrics.cameraDistance + z);
@@ -188,6 +207,79 @@ function drawStar(cx, cy, outer, inner, angle) {
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
+}
+
+function drawStarGlow(cx, cy, scale, elapsed) {
+  ctx.save();
+  ctx.globalCompositeOperation = "screen";
+  ctx.globalAlpha = 0.5;
+  let glow = ctx.createRadialGradient(cx, cy, 2 * scale, cx, cy, 58 * scale);
+  glow.addColorStop(0, theme.star);
+  glow.addColorStop(0.22, theme.glow);
+  glow.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 58 * scale, 0, TAU);
+  ctx.fill();
+
+  ctx.globalAlpha = 0.25;
+  glow = ctx.createRadialGradient(cx, cy, 14 * scale, cx, cy, 88 * scale);
+  glow.addColorStop(0, theme.glow);
+  glow.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 88 * scale, 0, TAU);
+  ctx.fill();
+
+  ctx.globalAlpha = 0.12;
+  glow = ctx.createRadialGradient(cx, cy, 30 * scale, cx, cy, 118 * scale);
+  glow.addColorStop(0, theme.glow);
+  glow.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 118 * scale, 0, TAU);
+  ctx.fill();
+
+  ctx.globalAlpha = 0.52;
+  ctx.lineWidth = Math.max(0.6, 1.2 * scale);
+  ctx.strokeStyle = theme.star;
+  for (let i = 0; i < 4; i += 1) {
+    const angle = i * Math.PI / 2;
+    const dx = Math.cos(angle);
+    const dy = Math.sin(angle);
+    const ray = ctx.createLinearGradient(cx - dx * 42 * scale, cy - dy * 42 * scale, cx + dx * 42 * scale, cy + dy * 42 * scale);
+    ray.addColorStop(0, "rgba(255,255,255,0)");
+    ray.addColorStop(0.5, theme.star);
+    ray.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.strokeStyle = ray;
+    ctx.beginPath();
+    ctx.moveTo(cx - dx * 42 * scale, cy - dy * 42 * scale);
+    ctx.lineTo(cx + dx * 42 * scale, cy + dy * 42 * scale);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  const breath = 1 + Math.sin(elapsed * Math.PI) * 0.03;
+  const starGradient = ctx.createRadialGradient(
+    cx - 6 * scale * breath,
+    cy - 8 * scale * breath,
+    2 * scale,
+    cx,
+    cy,
+    26 * scale * breath,
+  );
+  starGradient.addColorStop(0, "#ffffff");
+  starGradient.addColorStop(0.42, theme.star);
+  starGradient.addColorStop(1, theme.starOutline);
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(breath, breath);
+  ctx.translate(-cx, -cy);
+  ctx.fillStyle = starGradient;
+  ctx.strokeStyle = theme.starOutline;
+  ctx.lineWidth = 1.5 * scale;
+  drawStar(cx, cy, 24 * scale, 10 * scale, elapsed * 0.4);
+  ctx.restore();
 }
 
 function drawPhoto(photo, x, y, width, height) {
@@ -276,12 +368,18 @@ function render(time) {
   }
   ctx.globalAlpha = 1;
 
-  const scale = Math.min(innerWidth / 1000, innerHeight / 900);
+  const mobileLayout = innerWidth <= 760;
+  const viewScale = Math.min(innerHeight / 900, mobileLayout ? 1 : innerWidth / 1000);
+  const treeHeight = Math.min(
+    innerHeight * (mobileLayout ? 0.66 : 0.70),
+    630 * viewScale,
+  );
+  const scale = treeHeight / 570;
   const metrics = {
     cx: innerWidth * 0.5,
-    cy: innerHeight * 0.46,
-    radius: 265 * scale,
-    treeHeight: 570 * scale,
+    cy: innerHeight * (mobileLayout ? 0.405 : 0.43),
+    radius: Math.min(265 * scale, innerWidth * (mobileLayout ? 0.44 : 0.42)),
+    treeHeight,
     focal: 1350 * scale,
     cameraDistance: 1400 * scale,
   };
@@ -291,6 +389,58 @@ function render(time) {
     state.rotation += 0.003;
   }
   const treeRotation = elapsed * 0.32 + state.rotation;
+
+  if (state.mode === "TREE") {
+    const baseY = metrics.cy + metrics.treeHeight * 0.50;
+    const trunkWidth = Math.max(12, 19 * scale);
+    const trunkGradient = ctx.createLinearGradient(
+      metrics.cx - trunkWidth,
+      baseY - metrics.treeHeight * 0.16,
+      metrics.cx + trunkWidth,
+      baseY,
+    );
+    trunkGradient.addColorStop(0, "rgba(60,34,25,.04)");
+    trunkGradient.addColorStop(0.5, "rgba(32,19,20,.22)");
+    trunkGradient.addColorStop(1, "rgba(8,7,12,.04)");
+    ctx.fillStyle = trunkGradient;
+    ctx.fillRect(
+      metrics.cx - trunkWidth / 2,
+      baseY - metrics.treeHeight * 0.16,
+      trunkWidth,
+      metrics.treeHeight * 0.16,
+    );
+
+    ctx.save();
+    const groundGlow = ctx.createRadialGradient(
+      metrics.cx,
+      baseY + 8 * scale,
+      0,
+      metrics.cx,
+      baseY + 8 * scale,
+      205 * scale,
+    );
+    groundGlow.addColorStop(0, `${theme.snow}38`);
+    groundGlow.addColorStop(0.58, `${theme.snow}18`);
+    groundGlow.addColorStop(1, `${theme.snow}00`);
+    ctx.fillStyle = groundGlow;
+    ctx.beginPath();
+    ctx.ellipse(metrics.cx, baseY + 8 * scale, 205 * scale, 24 * scale, 0, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+
+    const snowLine = ctx.createLinearGradient(metrics.cx - 210 * scale, 0, metrics.cx + 210 * scale, 0);
+    snowLine.addColorStop(0, "rgba(220,240,248,0)");
+    snowLine.addColorStop(0.5, theme.snow);
+    snowLine.addColorStop(1, "rgba(220,240,248,0)");
+    ctx.globalAlpha = 0.34;
+    ctx.strokeStyle = snowLine;
+    ctx.lineWidth = Math.max(1, 1.2 * scale);
+    ctx.beginPath();
+    ctx.moveTo(metrics.cx - 185 * scale, baseY + 3 * scale);
+    ctx.quadraticCurveTo(metrics.cx, baseY + 22 * scale, metrics.cx + 185 * scale, baseY + 3 * scale);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
 
   for (const bucket of particleBuckets) bucket.length = 0;
 
@@ -325,7 +475,10 @@ function render(time) {
     const depth = (depthBin + 0.5) / 8;
     ctx.globalAlpha = 0.28 + depth * 0.48;
     const hue = (theme.hue + theme.hueOffsets[hueIndex] + 360) % 360;
-    ctx.fillStyle = hsl(hue, 68, 28 + depth * 40);
+    const light =
+      theme.particleLightNear +
+      depth * (theme.particleLightFar - theme.particleLightNear);
+    ctx.fillStyle = hsl(hue, theme.particleSatNear, light);
     ctx.beginPath();
     for (let i = 0; i < bucket.length; i += 3) {
       ctx.moveTo(bucket[i] + bucket[i + 2], bucket[i + 1]);
@@ -348,33 +501,68 @@ function render(time) {
         };
       }
       const pulse = 0.75 + 0.25 * Math.sin(elapsed * 3.5 + ornament.phase);
-      const r = Math.max(3, ornament.size * point.perspective * scale * pulse);
-      ctx.fillStyle = ornament.color;
+      const sizeFactor = 0.75 + (1 - ornament.h) * 0.55;
+      const r = Math.max(3, ornament.size * sizeFactor * point.perspective * scale * pulse);
+      ctx.save();
+      ctx.shadowColor = "rgba(0,0,0,.32)";
+      ctx.shadowBlur = r * 0.65;
+      ctx.shadowOffsetY = r * 0.35;
+      const ball = ctx.createRadialGradient(
+        point.x - r * 0.34,
+        point.y - r * 0.38,
+        r * 0.08,
+        point.x + r * 0.18,
+        point.y + r * 0.22,
+        r,
+      );
+      ball.addColorStop(0, "#ffffff");
+      ball.addColorStop(0.15, ornament.color);
+      ball.addColorStop(0.72, ornament.color);
+      ball.addColorStop(1, theme.starOutline);
+      ctx.fillStyle = ball;
+      ctx.beginPath();
+      if (ornament.shape === "hex") {
+        for (let side = 0; side < 6; side += 1) {
+          const theta = -Math.PI / 2 + side * Math.PI / 3;
+          const x = point.x + Math.cos(theta) * r;
+          const y = point.y + Math.sin(theta) * r;
+          if (side === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.closePath();
+      } else {
+        ctx.arc(point.x, point.y, r, 0, TAU);
+      }
+      ctx.fill();
+      ctx.shadowColor = "transparent";
+      ctx.strokeStyle = "rgba(255,255,255,.38)";
+      ctx.lineWidth = Math.max(0.7, r * 0.09);
+      ctx.stroke();
+      ctx.restore();
+    });
+  }
+
+  if (state.mode === "TREE" && state.ornamentsVisible) {
+    spiralLights.forEach((light) => {
+      const point = project(light.h, light.angle, light.k, metrics, treeRotation);
+      const pulse = 0.72 + 0.28 * Math.sin(elapsed * 4.2 + light.phase);
+      const r = Math.max(1.2, 2.1 * point.perspective * scale * pulse);
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.shadowColor = theme.glow;
+      ctx.shadowBlur = r * 5;
+      ctx.fillStyle = theme.star;
       ctx.beginPath();
       ctx.arc(point.x, point.y, r, 0, TAU);
       ctx.fill();
-      ctx.fillStyle = "rgba(255,255,255,.9)";
-      ctx.beginPath();
-      ctx.arc(point.x - r * 0.28, point.y - r * 0.28, r * 0.28, 0, TAU);
-      ctx.fill();
+      ctx.restore();
     });
   }
 
   if (state.mode === "TREE") {
     const starX = metrics.cx;
     const starY = metrics.cy - 0.50 * metrics.treeHeight;
-    const glowSize = 160 * scale;
-    ctx.drawImage(
-      starGlowSprite,
-      starX - glowSize / 2,
-      starY - glowSize / 2,
-      glowSize,
-      glowSize,
-    );
-    ctx.fillStyle = theme.star;
-    ctx.strokeStyle = theme.starOutline;
-    ctx.lineWidth = 2;
-    drawStar(starX, starY, 24 * scale, 10 * scale, elapsed * 0.4);
+    drawStarGlow(starX, starY, scale, elapsed);
   }
 
   for (const flake of snow) {
@@ -393,21 +581,33 @@ function render(time) {
   ctx.globalAlpha = 1;
 
   if (recipient || sender) {
-    const centerY = innerHeight - (innerWidth <= 760 ? 123 : 62);
+    const centerY = innerHeight - (innerWidth <= 760 ? 150 : 62);
     ctx.save();
     ctx.textAlign = "center";
     ctx.fillStyle = theme.star;
-    ctx.font = '16px "Microsoft YaHei", sans-serif';
+    ctx.font = '22px "Songti SC", "Noto Serif SC", "SimSun", serif';
+    ctx.letterSpacing = "0.12em";
     ctx.fillText(
       recipient ? `${recipient}，圣诞快乐` : "圣诞快乐",
       innerWidth / 2,
       centerY,
       innerWidth - 48,
     );
+    const textWidth = Math.min(220, ctx.measureText(recipient ? `${recipient}，圣诞快乐` : "圣诞快乐").width);
+    const lineGradient = ctx.createLinearGradient(innerWidth / 2 - textWidth / 2, 0, innerWidth / 2 + textWidth / 2, 0);
+    lineGradient.addColorStop(0, "rgba(255,255,255,0)");
+    lineGradient.addColorStop(0.5, theme.starOutline);
+    lineGradient.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.strokeStyle = lineGradient;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(innerWidth / 2 - textWidth / 2, centerY + 12);
+    ctx.lineTo(innerWidth / 2 + textWidth / 2, centerY + 12);
+    ctx.stroke();
     if (sender) {
       ctx.fillStyle = theme.ornaments[0];
-      ctx.font = '12px "Microsoft YaHei", sans-serif';
-      ctx.fillText(`—— ${sender}`, innerWidth / 2, centerY + 22, innerWidth - 48);
+      ctx.font = '13px "Microsoft YaHei", sans-serif';
+      ctx.fillText(`—— ${sender}`, innerWidth / 2, centerY + 38, innerWidth - 48);
     }
     ctx.restore();
   }
