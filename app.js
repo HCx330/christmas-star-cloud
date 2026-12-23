@@ -76,7 +76,7 @@ const state = {
 
 const TAU = Math.PI * 2;
 const random = mulberry32(20261225);
-const snow = Array.from({ length: 90 }, () => ({
+const snow = Array.from({ length: 48 }, () => ({
   x: random(),
   y: random(),
   radius: 0.8 + random() * 1.8,
@@ -85,7 +85,7 @@ const snow = Array.from({ length: 90 }, () => ({
   phase: random() * TAU,
 }));
 
-const stars = Array.from({ length: 260 }, () => ({
+const stars = Array.from({ length: 140 }, () => ({
   x: random(),
   y: random(),
   radius: 0.4 + random() * 1.2,
@@ -93,7 +93,7 @@ const stars = Array.from({ length: 260 }, () => ({
   phase: random() * TAU,
 }));
 
-const PARTICLE_BUDGET = isSmallOrLowPowerDevice ? 1100 : 1900;
+const PARTICLE_BUDGET = isSmallOrLowPowerDevice ? 420 : 850;
 const particles = Array.from({ length: PARTICLE_BUDGET }, () => {
   const layerPosition = random();
   const kindRoll = random();
@@ -118,7 +118,7 @@ const particleLayers = {
 };
 const particleDrawOrder = Object.entries(particleLayers);
 
-const ornaments = Array.from({ length: 56 }, () => ({
+const ornaments = Array.from({ length: 36 }, () => ({
   h: Math.pow(random(), 1.12),
   angle: random() * TAU,
   k: 0.94 + random() * 0.13,
@@ -130,7 +130,7 @@ const ornaments = Array.from({ length: 56 }, () => ({
   shape: random() > 0.88 ? "hex" : "sphere",
 }));
 
-const spiralLights = Array.from({ length: 100 }, (_, index) => ({
+const spiralLights = Array.from({ length: 64 }, (_, index) => ({
   h: index / 119,
   angle: (index / 119) * TAU * 3.75,
   k: 0.91 + (index % 5) * 0.018,
