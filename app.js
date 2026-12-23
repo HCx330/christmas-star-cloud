@@ -93,7 +93,7 @@ const stars = Array.from({ length: 620 }, () => ({
   phase: random() * TAU,
 }));
 
-const PARTICLE_BUDGET = isSmallOrLowPowerDevice ? 3920 : 6650;
+const PARTICLE_BUDGET = isSmallOrLowPowerDevice ? 2600 : 3900;
 const particles = Array.from({ length: PARTICLE_BUDGET }, () => {
   const layerPosition = random();
   const kindRoll = random();
@@ -131,8 +131,8 @@ const ornaments = Array.from({ length: 96 }, () => ({
 }));
 
 const spiralLights = Array.from({ length: 180 }, (_, index) => ({
-  h: index / 259,
-  angle: (index / 259) * TAU * 3.75,
+  h: index / 119,
+  angle: (index / 119) * TAU * 3.75,
   k: 0.91 + (index % 5) * 0.018,
   phase: random() * TAU,
 }));
@@ -149,8 +149,8 @@ function mulberry32(seed) {
 function resize() {
   renderDpr = Math.min(
     window.devicePixelRatio || 1,
-    innerWidth < 600 ? 1.35 : 1.75,
-    Math.sqrt(3200000 / Math.max(1, innerWidth * innerHeight)),
+    innerWidth < 600 ? 1.1 : 1.25,
+    Math.sqrt(2200000 / Math.max(1, innerWidth * innerHeight)),
   );
   canvas.width = Math.floor(innerWidth * renderDpr);
   canvas.height = Math.floor(innerWidth === 0 ? 1 : innerHeight * renderDpr);
@@ -304,21 +304,30 @@ const ornamentSprites = theme.ornaments.map((color) => ({
 window.addEventListener("resize", resize);
 resize();
 
-function project(h, angle, k, metrics, rotation) {
-  const tierCount = 6;
-  const treeDepth = Math.min(0.999999, Math.max(0, 1 - h));
-  const tierIndex = Math.min(tierCount - 1, Math.floor(treeDepth * tierCount));
-  const tierLocal = treeDepth * tierCount - tierIndex;
+function prepareProjection(item) {
+  const depth = Math.min(0.999999, Math.max(0, 1 - item.h));
+  const tierLocal = depth * 6 - Math.floor(depth * 6);
   const tierGap = tierLocal < 0.045 ? 0.78 : 1;
   const branchProfile = 0.58 + 0.42 * Math.pow(tierLocal, 0.72);
-  const branchRadius = (0.016 + treeDepth * 0.984) * branchProfile * tierGap;
-  const radius = metrics.radius * branchRadius * k;
-  const theta = angle + rotation;
-  const z = Math.sin(theta) * radius;
-  const perspective = metrics.focal / (metrics.cameraDistance + z);
+  item.radialFactor = (0.016 + depth * 0.984) * branchProfile * tierGap * item.k;
+  item.verticalFactor = 0.5 - item.h;
+  item.cosAngle = Math.cos(item.angle);
+  item.sinAngle = Math.sin(item.angle);
+  return item;
+}
+
+particles.forEach(prepareProjection);
+ornaments.forEach(prepareProjection);
+spiralLights.forEach(prepareProjection);
+
+function project(item, metrics, cosRotation, sinRotation) {
+  const cosTheta = item.cosAngle * cosRotation - item.sinAngle * sinRotation;
+  const sinTheta = item.sinAngle * cosRotation + item.cosAngle * sinRotation;
+  const radius = metrics.radius * item.radialFactor;
+  const perspective = metrics.focal / (metrics.cameraDistance + sinTheta * radius);
   return {
-    x: metrics.cx + Math.cos(theta) * radius * perspective,
-    y: metrics.cy + (0.5 - h) * metrics.treeHeight * perspective,
+    x: metrics.cx + cosTheta * radius * perspective,
+    y: metrics.cy + item.verticalFactor * metrics.treeHeight * perspective,
     perspective,
   };
 }
@@ -336,11 +345,10 @@ function projectSpiral(progress, metrics, rotation) {
 
 function drawLightRibbon(metrics, rotation, scale) {
   if (!state.ornamentsVisible) return;
-  const steps = 460;
+  const steps = 240;
   const strands = [
-    { offset: 0, color: theme.particleColors[4], width: 1.65, alpha: 0.88, blur: 10 },
-    { offset: 0.055, color: theme.particleColors[3], width: 0.9, alpha: 0.48, blur: 5 },
-    { offset: -0.055, color: theme.particleColors[2], width: 0.72, alpha: 0.34, blur: 4 },
+    { offset: 0, color: theme.particleColors[4], width: 1.8, alpha: 0.9 },
+    { offset: 0.055, color: theme.particleColors[3], width: 0.8, alpha: 0.42 },
   ];
   ctx.save();
   ctx.globalCompositeOperation = "lighter";
@@ -349,8 +357,8 @@ function drawLightRibbon(metrics, rotation, scale) {
     ctx.globalAlpha = style.alpha;
     ctx.strokeStyle = style.color;
     ctx.lineWidth = Math.max(0.55, style.width * scale);
-    ctx.shadowColor = theme.glow;
-    ctx.shadowBlur = style.blur * scale;
+    ctx.shadowColor = "transparent";
+    ctx.shadowBlur = 0;
     ctx.beginPath();
     for (let i = 0; i <= steps; i += 1) {
       const progress = i / steps;
@@ -528,23 +536,13 @@ function render(time) {
     animationFrameId = requestAnimationFrame(render);
     return;
   }
+  const renderStartedAt = performance.now();
   const elapsed = time / 1000;
   const frameDelta = lastFrameTime
     ? Math.min(0.05, Math.max(0, time - lastFrameTime) / 1000)
     : 1 / 60;
   lastFrameTime = time;
-  sampleFrameTotal += frameDelta * 1000;
   sampleFrameCount += 1;
-  if (sampleFrameCount >= 36) {
-    const averageFrameTime = sampleFrameTotal / sampleFrameCount;
-    if (averageFrameTime > TARGET_FRAME_INTERVAL * 1.12) {
-      adaptiveQuality = Math.max(0.38, adaptiveQuality * 0.84);
-    } else if (averageFrameTime < TARGET_FRAME_INTERVAL * 0.90) {
-      adaptiveQuality = Math.min(1, adaptiveQuality + 0.06);
-    }
-    sampleFrameCount = 0;
-    sampleFrameTotal = 0;
-  }
 
   ctx.drawImage(backgroundCanvas, 0, 0, innerWidth, innerHeight);
 
@@ -582,6 +580,8 @@ function render(time) {
     state.rotation += 0.18 * frameDelta;
   }
   const treeRotation = elapsed * 0.32 + state.rotation;
+  const cosTreeRotation = Math.cos(treeRotation);
+  const sinTreeRotation = Math.sin(treeRotation);
 
   if (state.mode === "TREE") {
     const baseY = metrics.cy + metrics.treeHeight * 0.50;
@@ -644,7 +644,7 @@ function render(time) {
       const particle = layer[i];
       let point;
       if (state.mode === "TREE") {
-        point = project(particle.h, particle.angle, particle.k, metrics, treeRotation);
+        point = project(particle, metrics, cosTreeRotation, sinTreeRotation);
       } else {
         point = {
           x: 150 + particle.scatterX * Math.max(0, innerWidth - 300) + Math.cos(elapsed * 0.35 + i) * 8,
@@ -676,7 +676,7 @@ function render(time) {
       const ornament = ornaments[i];
       let point;
       if (state.mode === "TREE") {
-        point = project(ornament.h, ornament.angle, ornament.k, metrics, treeRotation);
+        point = project(ornament, metrics, cosTreeRotation, sinTreeRotation);
       } else {
         point = {
           x: 150 + ornament.scatterX * Math.max(0, innerWidth - 300),
@@ -700,18 +700,14 @@ function render(time) {
     const lightCount = Math.ceil(spiralLights.length * adaptiveQuality);
     for (let i = 0; i < lightCount; i += 1) {
       const light = spiralLights[i];
-      const point = project(light.h, light.angle, light.k, metrics, treeRotation);
+      const point = project(light, metrics, cosTreeRotation, sinTreeRotation);
       const pulse = 0.72 + 0.28 * Math.sin(elapsed * 4.2 + light.phase);
-      const r = Math.max(1.2, 2.1 * point.perspective * scale * pulse);
-      ctx.save();
-      ctx.globalCompositeOperation = "screen";
-      ctx.shadowColor = theme.glow;
-      ctx.shadowBlur = r * 5;
+      const r = Math.max(1.1, 1.9 * point.perspective * scale * pulse);
+      ctx.globalAlpha = 0.68 + pulse * 0.22;
       ctx.fillStyle = theme.star;
       ctx.beginPath();
       ctx.arc(point.x, point.y, r, 0, TAU);
       ctx.fill();
-      ctx.restore();
     }
   }
 
@@ -770,13 +766,7 @@ function render(time) {
 
   if (state.mode === "TREE") {
     for (const photo of state.photos) {
-      const point = project(
-        photo.treeH,
-        photo.treeAngle,
-        photo.treeK,
-        metrics,
-        treeRotation,
-      );
+      const point = project(photo, metrics, cosTreeRotation, sinTreeRotation);
       drawPhoto(photo, point.x, point.y, 58, 68);
     }
   } else if (state.mode === "SCATTER") {
@@ -793,6 +783,15 @@ function render(time) {
     drawPhoto(state.focusedPhoto, innerWidth / 2, innerHeight / 2, Math.min(430, innerWidth * 0.72), Math.min(430, innerHeight * 0.72));
   }
 
+  const renderCost = performance.now() - renderStartedAt;
+  sampleFrameTotal += renderCost;
+  if (sampleFrameCount >= 30) {
+    const averageRenderCost = sampleFrameTotal / sampleFrameCount;
+    if (averageRenderCost > 17) adaptiveQuality = Math.max(0.42, adaptiveQuality * 0.82);
+    else if (averageRenderCost < 10) adaptiveQuality = Math.min(1, adaptiveQuality + 0.05);
+    sampleFrameCount = 0;
+    sampleFrameTotal = 0;
+  }
   animationFrameId = requestAnimationFrame(render);
 }
 
@@ -1056,18 +1055,19 @@ photoInput.addEventListener("change", () => {
   Array.from(photoInput.files).forEach((file) => {
     const image = new Image();
     image.onload = () => {
-      state.photos.push({
+      const photo = {
         image,
         phase: random() * TAU,
         angle: random() * TAU,
         orbit: 190 + random() * 200,
         speed: (random() > 0.5 ? 1 : -1) * (0.18 + random() * 0.20),
-        treeH: 0.20 + random() * 0.62,
-        treeAngle: random() * TAU,
-        treeK: 0.96 + random() * 0.08,
+        h: 0.20 + random() * 0.62,
+        k: 0.96 + random() * 0.08,
         screenX: innerWidth / 2,
         screenY: innerHeight / 2,
-      });
+      };
+      prepareProjection(photo);
+      state.photos.push(photo);
       photoCount.textContent = `${state.photos.length} 张照片`;
     };
     image.src = URL.createObjectURL(file);
